@@ -8,7 +8,13 @@ Four independent signals, all reported in the contract's ``ValidationReport``:
 
 1. **Back-translation** (``backtranslated_question``, ``backtranslation_score``). The LLM
    sees only the schema and the SQL (never the user's question) and says what question the
-   SQL answers. ``backtranslation_score`` compares that to the original question:
+   SQL answers. A second LLM call, the judge (``JUDGE_RULES``, ``SameQuestion``), sees the
+   original question and the back-translation and answers whether they ask for the same
+   thing: ``same`` scores 1.0, ``minor_difference`` 0.75, ``different`` 0.0
+   (``JUDGE_SCORES``). It ignores wording, how dates are spelled and reasonable readings
+   of vague terms, which a lexical comparison cannot.
+
+   If the judge call fails, the offline heuristic ``backtranslation_score`` is used:
 
        score = sqrt(lexical) * tables * aggregation * period * values
 
@@ -34,7 +40,9 @@ Four independent signals, all reported in the contract's ``ValidationReport``:
 
 3. **Multi-query validation** (``multiquery_agree``, ``alt_sql``). A second LLM call writes
    its own SQL for the question without seeing the first SQL. Both run; results are
-   compared ignoring column order/names and numeric type. ``None`` means no independent
+   compared ignoring column order/names and numeric type; when one result is the first
+   rows of the other, in the same order (one query added a LIMIT), they agree and the
+   divergence note records the minor difference. ``None`` means no independent
    evidence (no executor, the alternative failed, or it is the same SQL).
    ``validate_detailed`` also returns both result sets and a divergence note, so a caller
    can show both.
@@ -57,7 +65,7 @@ from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
 from datetime import date, datetime, timedelta
 from decimal import Decimal
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, Any, Literal
 
 import sqlglot
 from pydantic import BaseModel, Field
@@ -757,10 +765,58 @@ def _preview(r: ExecutionResult, n: int = 3) -> str:
     return f"[{rows}]{more}"
 
 
-def compare_results(a: ExecutionResult, b: ExecutionResult) -> tuple[bool, str | None]:
+def _column_mapping(small: list[list[Any]], large: list[list[Any]], n_small: int,
+                    n_large: int, *, ordered: bool) -> list[int] | None:
+    """Map each column of ``small`` to a distinct column of ``large`` holding the same
+    values (as a multiset, or as a sequence when ``ordered``). None if impossible."""
+    def col(rows: list[list[Any]], i: int) -> Any:
+        vals = [r[i] for r in rows]
+        return vals if ordered else Counter(vals)
+
+    col_l = [col(large, j) for j in range(n_large)]
+    mapping: list[int] = []
+    for i in range(n_small):
+        cs = col(small, i)
+        j = next((j for j, cl in enumerate(col_l) if j not in mapping and cl == cs), None)
+        if j is None:
+            return None
+        mapping.append(j)
+    return mapping
+
+
+def _is_prefix(a: ExecutionResult, b: ExecutionResult) -> bool:
+    """Is the shorter result exactly the first rows of the longer one, same values in the
+    same order (column order/names ignored, one side may have extra columns)?"""
+    short, long_ = (a, b) if a.row_count < b.row_count else (b, a)
+    k = short.row_count
+    if k == 0 or len(short.rows) < k or len(long_.rows) < k:
+        return False
+    narrow, wide = (short, long_) if len(short.columns) <= len(long_.columns) else (long_, short)
+    norm_n = [[_norm_value(x) for x in row] for row in narrow.rows[:k]]
+    norm_w = [[_norm_value(x) for x in row] for row in wide.rows[:k]]
+    mapping = _column_mapping(norm_n, norm_w, len(narrow.columns), len(wide.columns),
+                              ordered=True)
+    return mapping is not None and all(
+        tuple(rn) == tuple(rw[j] for j in mapping) for rn, rw in zip(norm_n, norm_w))
+
+
+def compare_results(a: ExecutionResult, b: ExecutionResult, *,
+                    prefix_ok: bool = True) -> tuple[bool, str | None]:
     """Do two results hold the same data? Column order/names and numeric types are ignored;
-    one side may have extra columns. Returns (agree, divergence detail)."""
+    one side may have extra columns. Returns (agree, divergence detail).
+
+    When one result is a prefix of the other (same values, same order: typically one query
+    added a LIMIT the other did not) they agree, and the detail notes the minor difference.
+    Pass ``prefix_ok=False`` when the shorter result was not cut off by a LIMIT, so a
+    match is a coincidence.
+    """
     if a.row_count != b.row_count:
+        if prefix_ok and _is_prefix(a, b):
+            which = "alternative" if b.row_count < a.row_count else "primary"
+            return True, (f"minor: the {which} result is the first "
+                          f"{min(a.row_count, b.row_count)} row(s) of the other "
+                          f"(primary {a.row_count} row(s), alternative {b.row_count}); "
+                          "the queries differ only in how many rows they return")
         return False, (f"row counts differ: primary {a.row_count} row(s) {_preview(a)} vs "
                        f"alternative {b.row_count} row(s) {_preview(b)}")
     if a.row_count == 0:
@@ -768,15 +824,9 @@ def compare_results(a: ExecutionResult, b: ExecutionResult) -> tuple[bool, str |
     small, large = (a, b) if len(a.columns) <= len(b.columns) else (b, a)
     norm_s = [[_norm_value(x) for x in row] for row in small.rows]
     norm_l = [[_norm_value(x) for x in row] for row in large.rows]
-    col_s = [Counter(r[i] for r in norm_s) for i in range(len(small.columns))]
-    col_l = [Counter(r[j] for r in norm_l) for j in range(len(large.columns))]
-    mapping: list[int] = []
-    for cs in col_s:
-        j = next((j for j, cl in enumerate(col_l) if j not in mapping and cl == cs), None)
-        if j is None:
-            break
-        mapping.append(j)
-    if len(mapping) == len(col_s):
+    mapping = _column_mapping(norm_s, norm_l, len(small.columns), len(large.columns),
+                              ordered=False)
+    if mapping is not None:
         rows_s = Counter(tuple(r) for r in norm_s)
         rows_l = Counter(tuple(r[j] for j in mapping) for r in norm_l)
         if rows_s == rows_l:
@@ -802,7 +852,41 @@ database. Write your own query that answers the question.
 - Use sample values exactly as written when filtering categorical columns.
 - Where it is natural, use a different structure from the most obvious one (for example a
   subquery or EXISTS instead of a JOIN, or a CTE), but correctness comes first.
-- Put the columns that answer the question first."""
+- Put the columns that answer the question first.
+- Do not add a LIMIT, a top-N cut-off or an ORDER BY that the question does not ask for.
+  Only limit rows when the question names a number ("top 5") or asks for a single item
+  ("the most", "which one"); otherwise return every row that answers it."""
+
+JUDGE_RULES = """You are auditing a text-to-SQL system for a DuckDB database.
+You get the user's ORIGINAL question and a DESCRIPTION: a literal, plain-English
+description of what the generated SQL computes, written by someone who saw only the SQL.
+Decide whether the SQL, as described, answers the original question.
+
+Answer "same" when a correct answer to the original question is what the description
+asks for, under a reasonable reading of the question. Ignore:
+- wording, synonyms, word order, and how literal or technical the description is;
+- how a date range is spelled ("Q2 2024" = April 1 to June 30, 2024; "in 2024" = on or
+  after 2024-01-01 and before 2025-01-01; "March" = the whole month);
+- details the SQL needs to answer it: join paths, table and column names, IDs or extra
+  output columns, rounding, ordering, and a LIMIT when the question asks for the top,
+  best, most or a single item;
+- a reasonable interpretation of a vague term (e.g. "best customers" = customers with the
+  highest spending or most orders), and definitions from the schema glossary.
+
+Answer "different" when the SQL computes something else, for example:
+- a different entity or source (customers instead of orders, list price instead of the
+  price actually paid, signup date instead of order date);
+- a different aggregation (count vs sum, average vs total, minimum vs maximum, counting
+  rows vs counting distinct items);
+- a filter value, category or date range that differs from, or is missing from, the one
+  the question asks for, or a grouping that changes the answer.
+
+Answer "minor_difference" when it answers the question but adds or drops a qualifier
+that the question is unclear about and that could change the numbers a little.
+Explain first, then give the verdict."""
+
+#: backtranslation_score for each judge verdict.
+JUDGE_SCORES = {"same": 1.0, "minor_difference": 0.75, "different": 0.0}
 
 
 class AltSQL(BaseModel):
@@ -810,6 +894,14 @@ class AltSQL(BaseModel):
 
     sql: str = Field(description="One DuckDB SELECT statement, no comments.")
     approach: str = Field(default="", description="One sentence on how this query works.")
+
+
+class SameQuestion(BaseModel):
+    """Structured output for the back-translation judge."""
+
+    reason: str = Field(description="One or two sentences comparing the two questions.")
+    verdict: Literal["same", "minor_difference", "different"] = Field(
+        description="Does the SQL, as described, answer the original question?")
 
 
 # ---------------------------------------------------------------------------
@@ -824,6 +916,16 @@ class ValidationOutcome:
     alt_result: ExecutionResult | None = None
     divergence: str | None = None
     primary_error: str | None = None
+    judge_reason: str | None = None     # the back-translation judge's explanation
+
+
+def _limit_of(sql: str) -> int | None:
+    """The literal LIMIT of the outermost query, if any."""
+    tree = _parse(sql)
+    limit = tree.args.get("limit") if tree is not None else None
+    if limit is None:
+        return None
+    return _literal_int(limit.expression if limit.expression is not None else limit.this)
 
 
 def _norm_sql(sql: str) -> str:
@@ -882,8 +984,6 @@ class Validator:
                 syntax_valid = False
 
         bt = self.backtranslate(cleaned)
-        bt_score = (backtranslation_score(question, bt, embedder=self.embedder, terms=self.terms)
-                    if bt else None)
         flags = self.sanity_checks(question, cleaned, result)
         coverage = self.schema_coverage(question, cleaned, expected_tables=expected_tables)
 
@@ -891,11 +991,17 @@ class Validator:
         if self.executor is not None and result is not None:
             agree, alt_sql, alt_result, divergence = self.multiquery(question, cleaned, result)
 
+        # The judge runs after the second query so LLM calls keep their historical order.
+        bt_score, judge_reason = None, None
+        if bt:
+            bt_score, judge_reason = self.score_backtranslation(question, bt)
+
         report = ValidationReport(
             syntax_valid=syntax_valid, backtranslated_question=bt,
             backtranslation_score=bt_score, sanity_flags=flags, multiquery_agree=agree,
             alt_sql=alt_sql, schema_coverage=coverage)
-        return ValidationOutcome(report, result, alt_result, divergence, primary_error)
+        return ValidationOutcome(report, result, alt_result, divergence, primary_error,
+                                 judge_reason)
 
     # ---------------- 1. back-translation ----------------
     def backtranslate(self, sql: str) -> str | None:
@@ -907,6 +1013,26 @@ class Validator:
             return None
         text = (text or "").strip().strip('"').strip()
         return text or None
+
+    def judge(self, question: str, backtranslated: str) -> SameQuestion | None:
+        """Ask the LLM whether the back-translation asks for the same thing as the
+        question. None if the call fails."""
+        system = f"{JUDGE_RULES}\n\nSchema:\n{self.schema.to_prompt()}"
+        user = f"ORIGINAL question: {question}\n\nDESCRIPTION of the SQL: {backtranslated}"
+        try:
+            return self.llm.structured(system, user, SameQuestion)
+        except Exception:  # noqa: BLE001 - a failed LLM call falls back to the heuristic
+            return None
+
+    def score_backtranslation(self, question: str, backtranslated: str
+                              ) -> tuple[float, str | None]:
+        """(score, judge reason). The LLM judge decides; if it is unavailable, the offline
+        heuristic ``backtranslation_score`` is used and the reason is None."""
+        verdict = self.judge(question, backtranslated)
+        if verdict is not None:
+            return JUDGE_SCORES[verdict.verdict], verdict.reason
+        return backtranslation_score(question, backtranslated, embedder=self.embedder,
+                                     terms=self.terms), None
 
     # ---------------- 2. sanity checks ----------------
     def sanity_checks(self, question: str, sql: str,
@@ -1134,8 +1260,12 @@ class Validator:
         outcome = self.executor.run(alt)
         if outcome.result is None:
             return None, alt, None, f"alternative query failed: {_run_error(outcome)}"
-        agree, detail = compare_results(result, outcome.result)
-        return agree, alt, outcome.result, detail
+        alt_result = outcome.result
+        short_sql, short = (alt, alt_result) if alt_result.row_count < result.row_count \
+            else (sql, result)
+        agree, detail = compare_results(result, alt_result,
+                                        prefix_ok=_limit_of(short_sql) == short.row_count)
+        return agree, alt, alt_result, detail
 
     # ---------------- 4. schema coverage ----------------
     def expected_tables(self, question: str) -> set[str]:
@@ -1286,8 +1416,11 @@ __all__ = [
     "ALT_RULES",
     "BACKTRANSLATE_RULES",
     "DEFAULT_TABLE_TERMS",
+    "JUDGE_RULES",
+    "JUDGE_SCORES",
     "AltSQL",
     "DataProfile",
+    "SameQuestion",
     "TermIndex",
     "Thresholds",
     "ValidationOutcome",
