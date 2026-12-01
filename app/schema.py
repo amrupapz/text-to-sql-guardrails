@@ -7,6 +7,14 @@ issues pg_catalog queries DuckDB can't answer.
 
     schema = introspect("duckdb:///data/ecommerce.duckdb")
     print(schema.to_prompt(only=["orders", "customers"]))
+
+Besides structure, ``introspect`` records two kinds of data facts for the prompt:
+
+* ``Column.value_range``: min and max of every date/timestamp column, so the
+  model knows which period the data covers (and doesn't treat it as "future").
+* ``Schema.lookup_values``: the distinct values of text columns with at most
+  ``max_lookup_values`` values (names, cities, ...). The generator fuzzy-matches
+  words in the question against these to put real spellings into the prompt.
 """
 from __future__ import annotations
 
@@ -17,7 +25,10 @@ from pydantic import BaseModel, Field
 from sqlalchemy import Engine, create_engine, text
 
 DEFAULT_MAX_DISTINCT = 10
+DEFAULT_MAX_LOOKUP_VALUES = 1000
+MAX_LOOKUP_VALUE_LEN = 80
 TEXT_TYPES = ("VARCHAR", "TEXT", "CHAR", "STRING")
+DATE_TYPES = ("DATE", "TIMESTAMP")
 
 # ---------- default descriptions + business glossary for the seeded e-commerce DB ----------
 TABLE_DESCRIPTIONS: dict[str, str] = {
@@ -47,6 +58,9 @@ DEFAULT_GLOSSARY: dict[str, str] = {
     "average order value": "revenue / COUNT(completed orders). Also 'AOV'.",
     "active customer": "A customer with at least one completed order in the period.",
     "refund rate": "COUNT(orders with status = 'refunded') / COUNT(all orders).",
+    "bought / purchased / sold": "Completed orders only (orders.status = 'completed').",
+    "ordered / placed (an order)": "Orders of any status: no status filter.",
+    "we sell / currently sell": "Active products only (products.is_active).",
 }
 
 
@@ -58,6 +72,7 @@ class Column(BaseModel):
     primary_key: bool = False
     description: str = ""
     sample_values: list[str] = Field(default_factory=list)
+    value_range: list[str] = Field(default_factory=list)  # [min, max] for date columns
 
 
 class ForeignKey(BaseModel):
@@ -97,6 +112,8 @@ class Table(BaseModel):
                 notes.append(c.description)
             if c.sample_values:
                 notes.append("values: " + ", ".join(f"'{v}'" for v in c.sample_values))
+            if c.value_range:
+                notes.append(f"data from {c.value_range[0]} to {c.value_range[1]}")
             lines.append((" ".join(parts), "; ".join(notes)))
         if len(self.primary_key) > 1:
             lines.append((f"PRIMARY KEY ({', '.join(self.primary_key)})", ""))
@@ -116,6 +133,8 @@ class Table(BaseModel):
 class Schema(BaseModel):
     tables: list[Table]
     glossary: dict[str, str] = Field(default_factory=dict)
+    # "table.column" -> distinct values, for matching names in questions to real values.
+    lookup_values: dict[str, list[str]] = Field(default_factory=dict)
 
     def table_names(self) -> list[str]:
         return [t.name for t in self.tables]
@@ -129,10 +148,22 @@ class Schema(BaseModel):
     def foreign_keys(self) -> list[ForeignKey]:
         return [fk for t in self.tables for fk in t.foreign_keys]
 
+    def data_coverage(self, only: list[str] | None = None) -> dict[str, tuple[str, str]]:
+        """{"table.column": (min, max)} for date columns with a known range."""
+        names = set(only) if only is not None else None
+        return {f"{t.name}.{c.name}": (c.value_range[0], c.value_range[1])
+                for t in self.tables if names is None or t.name in names
+                for c in t.columns if len(c.value_range) == 2}
+
     def to_prompt(self, only: list[str] | None = None, glossary: bool = True) -> str:
         """Compact DDL-style text for an LLM prompt. `only` limits (and orders) tables."""
         tables = [self.table(n) for n in only] if only is not None else self.tables
         out = "\n\n".join(t.to_ddl() for t in tables)
+        coverage = self.data_coverage(only=[t.name for t in tables])
+        if coverage:
+            out = ("-- Data coverage (dates present in the database):\n"
+                   + "\n".join(f"-- {col}: {lo} to {hi}" for col, (lo, hi) in coverage.items())
+                   + "\n\n" + out)
         if glossary and self.glossary:
             out += "\n\n-- Glossary\n" + "\n".join(
                 f"-- {term}: {meaning}" for term, meaning in self.glossary.items())
@@ -159,6 +190,7 @@ def introspect(
     engine: Engine | str,
     *,
     max_distinct: int = DEFAULT_MAX_DISTINCT,
+    max_lookup_values: int = DEFAULT_MAX_LOOKUP_VALUES,
     glossary: dict[str, str] | None = None,
     table_descriptions: dict[str, str] | None = None,
     column_descriptions: dict[str, dict[str, str]] | None = None,
@@ -167,7 +199,10 @@ def introspect(
     """Read tables, typed columns, PKs, FKs, row counts and categorical samples.
 
     Text columns with <= `max_distinct` distinct non-null values get their values
-    listed (sorted) in `sample_values`.
+    listed (sorted) in `sample_values`. Date/timestamp columns get their min and max
+    in `value_range`. Text columns with <= `max_lookup_values` distinct values go into
+    `Schema.lookup_values` (0 turns this off), except columns of e-mail addresses or
+    URLs and values longer than MAX_LOOKUP_VALUE_LEN.
     """
     own_engine = isinstance(engine, str)
     eng = create_engine(engine) if own_engine else engine
@@ -204,23 +239,34 @@ def introspect(
                                              ref_columns=list(rcols)))
 
             tables = []
+            lookup: dict[str, list[str]] = {}
             for t in names:
                 qt = _quote(t)
                 pk = pks.get(t, [])
                 columns = []
                 for c, typ, nullable in cols[t]:
                     samples: list[str] = []
+                    value_range: list[str] = []
+                    qc = _quote(c)
                     if typ.upper().startswith(TEXT_TYPES):
-                        qc = _quote(c)
-                        vals = conn.execute(text(
+                        limit = max(max_distinct, max_lookup_values) + 1
+                        vals = [str(v) for v in conn.execute(text(
                             f"SELECT DISTINCT {qc} FROM {qt} WHERE {qc} IS NOT NULL "
-                            f"ORDER BY 1 LIMIT {max_distinct + 1}")).scalars().all()
+                            f"ORDER BY 1 LIMIT {limit}")).scalars().all()]
                         if len(vals) <= max_distinct:
-                            samples = [str(v) for v in vals]
+                            samples = vals
+                        if vals and len(vals) <= max_lookup_values and not _is_address(vals):
+                            lookup[f"{t}.{c}"] = [v for v in vals
+                                                  if len(v) <= MAX_LOOKUP_VALUE_LEN]
+                    elif typ.upper().startswith(DATE_TYPES):
+                        lo, hi = conn.execute(text(
+                            f"SELECT MIN({qc}), MAX({qc}) FROM {qt}")).one()
+                        if lo is not None:
+                            value_range = [str(lo), str(hi)]
                     columns.append(Column(
                         name=c, type=typ, nullable=nullable and c not in pk,
                         primary_key=c in pk, description=cdesc.get(t, {}).get(c, ""),
-                        sample_values=samples))
+                        sample_values=samples, value_range=value_range))
                 row_count = conn.execute(text(f"SELECT count(*) FROM {qt}")).scalar_one()
                 tables.append(Table(name=t, columns=columns, primary_key=pk,
                                     foreign_keys=fks[t], row_count=row_count,
@@ -230,4 +276,11 @@ def introspect(
             eng.dispose()
 
     return Schema(tables=tables,
-                  glossary=dict(DEFAULT_GLOSSARY if glossary is None else glossary))
+                  glossary=dict(DEFAULT_GLOSSARY if glossary is None else glossary),
+                  lookup_values=lookup)
+
+
+def _is_address(values: list[str]) -> bool:
+    """E-mail/URL columns: their parts (user names, domains) only add false matches."""
+    hits = sum(("@" in v or "://" in v) for v in values)
+    return hits * 2 > len(values)

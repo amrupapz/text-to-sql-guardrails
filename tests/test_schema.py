@@ -193,3 +193,47 @@ def test_to_prompt_unknown_table_raises(schema):
 
 def test_schema_json_roundtrip(schema):
     assert Schema.model_validate_json(schema.model_dump_json()) == schema
+
+
+# ---------- data coverage + lookup values ----------
+def test_date_columns_get_value_range(schema, engine):
+    with engine.connect() as conn:
+        lo, hi = conn.execute(text("SELECT MIN(order_date), MAX(order_date) FROM orders")).one()
+    assert schema.table("orders").column("order_date").value_range == [str(lo), str(hi)]
+    assert schema.table("customers").column("signup_date").value_range
+    assert schema.table("orders").column("status").value_range == []   # not a date
+
+
+def test_prompt_shows_data_coverage(schema):
+    lo, hi = schema.table("orders").column("order_date").value_range
+    out = schema.to_prompt(only=["orders"])
+    assert out.startswith("-- Data coverage")
+    assert f"-- orders.order_date: {lo} to {hi}" in out
+    assert f"data from {lo} to {hi}" in out
+    assert "signup_date" not in out                 # coverage follows `only`
+    assert schema.data_coverage(only=["categories"]) == {}
+
+
+def test_lookup_values_hold_names_but_not_emails(schema, engine):
+    lv = schema.lookup_values
+    with engine.connect() as conn:
+        n_products = conn.execute(text("SELECT COUNT(DISTINCT name) FROM products")).scalar_one()
+    assert len(lv["products.name"]) == n_products
+    assert "customers.city" in lv and "customers.last_name" in lv
+    assert "customers.email" not in lv              # address-like column skipped
+    assert not any(k.endswith(("_id", "date")) for k in lv)
+
+
+def test_lookup_values_threshold(engine):
+    s = introspect(engine, max_lookup_values=10)
+    assert "products.name" not in s.lookup_values   # more than 10 distinct names
+    assert "orders.status" in s.lookup_values
+    assert introspect(engine, max_lookup_values=0).lookup_values == {}
+
+
+def test_glossary_defines_purchase_and_order_verbs(schema):
+    g = schema.glossary
+    assert "completed" in g["bought / purchased / sold"]
+    assert "any status" in g["ordered / placed (an order)"]
+    assert "is_active" in g["we sell / currently sell"]
+    assert "-- bought / purchased / sold:" in schema.to_prompt()

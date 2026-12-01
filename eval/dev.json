@@ -1,0 +1,182 @@
+[
+  {
+    "id": "dev_lookup_01",
+    "question": "How many products are in the catalog?",
+    "category": "lookup",
+    "difficulty": "easy",
+    "sql": "SELECT COUNT(*) AS product_count FROM products",
+    "expected_status": "ok",
+    "notes": "dev set (M4b tuning); not part of the golden eval"
+  },
+  {
+    "id": "dev_lookup_02",
+    "question": "how much does the nova blender sell for",
+    "category": "lookup",
+    "difficulty": "easy",
+    "sql": "SELECT price FROM products WHERE name = 'Nova Blender'",
+    "expected_status": "ok",
+    "notes": "dev set (M4b tuning); not part of the golden eval"
+  },
+  {
+    "id": "dev_lookup_03",
+    "question": "list every keyboard product by name",
+    "category": "lookup",
+    "difficulty": "medium",
+    "sql": "SELECT product_id, name FROM products WHERE name ILIKE '%keyboard%'",
+    "expected_status": "ok",
+    "notes": "dev set (M4b tuning); not part of the golden eval"
+  },
+  {
+    "id": "dev_lookup_04",
+    "question": "Give the first and last names of customers living in Munich",
+    "category": "lookup",
+    "difficulty": "easy",
+    "sql": "SELECT first_name, last_name FROM customers WHERE city = 'Munich'",
+    "expected_status": "ok",
+    "notes": "dev set (M4b tuning); not part of the golden eval"
+  },
+  {
+    "id": "dev_lookup_05",
+    "question": "how many orders came in through the marketplace",
+    "category": "lookup",
+    "difficulty": "easy",
+    "sql": "SELECT COUNT(*) AS orders FROM orders WHERE channel = 'marketplace'",
+    "expected_status": "ok",
+    "notes": "dev set (M4b tuning); not part of the golden eval"
+  },
+  {
+    "id": "dev_lookup_06",
+    "question": "names and prices of the 3 most expensive products",
+    "category": "lookup",
+    "difficulty": "easy",
+    "sql": "SELECT name, price FROM products ORDER BY price DESC LIMIT 3",
+    "expected_status": "ok",
+    "notes": "dev set (M4b tuning); not part of the golden eval"
+  },
+  {
+    "id": "dev_lookup_07",
+    "question": "how many customers signed up during 2024",
+    "category": "lookup",
+    "difficulty": "medium",
+    "sql": "SELECT COUNT(*) AS customers FROM customers WHERE signup_date >= DATE '2024-01-01' AND signup_date < DATE '2025-01-01'",
+    "expected_status": "ok",
+    "notes": "dev set (M4b tuning); not part of the golden eval"
+  },
+  {
+    "id": "dev_lookup_08",
+    "question": "how many orders were cancelled in march 2025",
+    "category": "lookup",
+    "difficulty": "medium",
+    "sql": "SELECT COUNT(*) AS cancelled_orders FROM orders WHERE status = 'cancelled' AND order_date >= DATE '2025-03-01' AND order_date < DATE '2025-04-01'",
+    "expected_status": "ok",
+    "notes": "dev set (M4b tuning); not part of the golden eval"
+  },
+  {
+    "id": "dev_lookup_09",
+    "question": "whats the list price of the zenit monitor",
+    "category": "lookup",
+    "difficulty": "medium",
+    "sql": "SELECT price FROM products WHERE name = 'Zenith Monitor'",
+    "expected_status": "ok",
+    "notes": "dev set (M4b tuning); not part of the golden eval"
+  },
+  {
+    "id": "dev_lookup_10",
+    "question": "how many custmers do we have in india",
+    "category": "lookup",
+    "difficulty": "easy",
+    "sql": "SELECT COUNT(*) AS customers FROM customers WHERE country = 'India'",
+    "expected_status": "ok",
+    "notes": "dev set (M4b tuning); not part of the golden eval"
+  },
+  {
+    "id": "dev_join_01",
+    "question": "Which Electronics products are discontinued? Just the names.",
+    "category": "join",
+    "difficulty": "medium",
+    "sql": "SELECT p.name FROM products p JOIN categories c ON c.category_id = p.category_id WHERE c.name = 'Electronics' AND NOT p.is_active",
+    "expected_status": "ok",
+    "notes": "dev set (M4b tuning); not part of the golden eval"
+  },
+  {
+    "id": "dev_join_02",
+    "question": "How many units of the Acme Blender were sold in completed orders?",
+    "category": "join",
+    "difficulty": "medium",
+    "sql": "SELECT SUM(oi.quantity) AS units FROM order_items oi JOIN products p ON p.product_id = oi.product_id JOIN orders o ON o.order_id = oi.order_id WHERE p.name = 'Acme Blender' AND o.status = 'completed'",
+    "expected_status": "ok",
+    "notes": "dev set (M4b tuning); not part of the golden eval"
+  },
+  {
+    "id": "dev_join_03",
+    "question": "which customer had the most completed orders in 2024? customer id and order count",
+    "category": "join",
+    "difficulty": "hard",
+    "sql": "SELECT o.customer_id, COUNT(*) AS completed_orders FROM orders o WHERE o.status = 'completed' AND o.order_date >= DATE '2024-01-01' AND o.order_date < DATE '2025-01-01' GROUP BY o.customer_id ORDER BY completed_orders DESC LIMIT 1",
+    "expected_status": "ok",
+    "notes": "dev set (M4b tuning); not part of the golden eval"
+  },
+  {
+    "id": "dev_join_04",
+    "question": "Which country brought in the most revenue in 2025, and how much?",
+    "category": "join",
+    "difficulty": "hard",
+    "sql": "SELECT c.country, SUM(o.total_amount) AS revenue FROM orders o JOIN customers c ON c.customer_id = o.customer_id WHERE o.status = 'completed' AND o.order_date >= DATE '2025-01-01' AND o.order_date < DATE '2026-01-01' GROUP BY c.country ORDER BY revenue DESC LIMIT 1",
+    "expected_status": "ok",
+    "notes": "dev set (M4b tuning); not part of the golden eval"
+  },
+  {
+    "id": "dev_join_05",
+    "question": "how many orders did customers in toronto place through the mobile app",
+    "category": "join",
+    "difficulty": "medium",
+    "sql": "SELECT COUNT(*) AS orders FROM orders o JOIN customers c ON c.customer_id = o.customer_id WHERE c.city = 'Toronto' AND o.channel = 'mobile'",
+    "expected_status": "ok",
+    "notes": "dev set (M4b tuning); not part of the golden eval"
+  },
+  {
+    "id": "dev_join_06",
+    "question": "which category names has customer 17 bought from",
+    "category": "join",
+    "difficulty": "medium",
+    "sql": "SELECT DISTINCT cat.name FROM orders o JOIN order_items oi ON oi.order_id = o.order_id JOIN products p ON p.product_id = oi.product_id JOIN categories cat ON cat.category_id = p.category_id WHERE o.customer_id = 17 AND o.status = 'completed'",
+    "expected_status": "ok",
+    "notes": "dev set (M4b tuning); not part of the golden eval"
+  },
+  {
+    "id": "dev_join_07",
+    "question": "What product names did Chloe Brown order?",
+    "category": "join",
+    "difficulty": "medium",
+    "sql": "SELECT DISTINCT p.name FROM customers c JOIN orders o ON o.customer_id = c.customer_id JOIN order_items oi ON oi.order_id = o.order_id JOIN products p ON p.product_id = oi.product_id WHERE c.first_name = 'Chloe' AND c.last_name = 'Brown'",
+    "expected_status": "ok",
+    "notes": "dev set (M4b tuning); not part of the golden eval"
+  },
+  {
+    "id": "dev_join_08",
+    "question": "rank the parent category groups by gross revenue from completed orders",
+    "category": "join",
+    "difficulty": "hard",
+    "sql": "SELECT cat.parent_name, SUM(oi.quantity * oi.unit_price) AS gross_revenue FROM order_items oi JOIN orders o ON o.order_id = oi.order_id JOIN products p ON p.product_id = oi.product_id JOIN categories cat ON cat.category_id = p.category_id WHERE o.status = 'completed' GROUP BY cat.parent_name ORDER BY gross_revenue DESC",
+    "expected_status": "ok",
+    "notes": "dev set (M4b tuning); not part of the golden eval"
+  },
+  {
+    "id": "dev_join_09",
+    "question": "which blenders were ordered in the first quarter of 2025",
+    "category": "join",
+    "difficulty": "hard",
+    "sql": "SELECT DISTINCT p.product_id, p.name FROM order_items oi JOIN orders o ON o.order_id = oi.order_id JOIN products p ON p.product_id = oi.product_id WHERE p.name ILIKE '%blender%' AND o.order_date >= DATE '2025-01-01' AND o.order_date < DATE '2025-04-01'",
+    "expected_status": "ok",
+    "notes": "dev set (M4b tuning); not part of the golden eval"
+  },
+  {
+    "id": "dev_join_10",
+    "question": "Which customer bought the most units of Electronics in completed orders? give customer id and units",
+    "category": "join",
+    "difficulty": "hard",
+    "sql": "SELECT o.customer_id, SUM(oi.quantity) AS units FROM orders o JOIN order_items oi ON oi.order_id = o.order_id JOIN products p ON p.product_id = oi.product_id JOIN categories cat ON cat.category_id = p.category_id WHERE cat.name = 'Electronics' AND o.status = 'completed' GROUP BY o.customer_id ORDER BY units DESC LIMIT 1",
+    "expected_status": "ok",
+    "notes": "dev set (M4b tuning); not part of the golden eval"
+  }
+]
