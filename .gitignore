@@ -6,3 +6,4 @@ __pycache__/
 .ruff_cache/
 data/*.duckdb
 data/*.duckdb.wal
+*.egg-info/
