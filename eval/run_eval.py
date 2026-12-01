@@ -3,6 +3,13 @@
     python -m eval.run_eval                        # everything: pipeline + hallucination test
     python -m eval.run_eval --skip-hallucination   # golden cases only
     python -m eval.run_eval --ids agg_01 unsafe_03 --no-write   # spot-check, writes nothing
+    python -m eval.run_eval --cases eval/heldout.json --skip-hallucination   # another case file
+
+``--cases`` runs a different case file in the golden format. Its results go to
+``eval/results/<stem>_results.json`` / ``<stem>_report.md`` (unless ``--results`` /
+``--report`` are given) and README.md is never updated from it. A case may set ``split`` to
+override the category-based split, and ``"scored": false`` to be run and recorded but left
+out of every score and reported on its own.
 
 Writes ``eval/results/report.md``, ``eval/results/results.json`` (per-case records, stable order, so two
 runs diff cleanly with ``git diff``) and the headline numbers into ``README.md``.
@@ -82,6 +89,16 @@ def split_of(category: str) -> str:
     return "dev" if category in DEV_CATEGORIES else "held-out"
 
 
+def case_split(case: dict) -> str:
+    """A case's own ``split`` wins (held-out sets mark every case held-out); golden cases
+    have none, so their split comes from the category as before."""
+    return case.get("split") or split_of(case["category"])
+
+
+def is_scored(case_or_record: dict) -> bool:
+    return case_or_record.get("scored", True) is not False
+
+
 # ---------------------------------------------------------------------------
 # setup
 # ---------------------------------------------------------------------------
@@ -151,7 +168,7 @@ def run_case(case: dict, env: Env) -> dict[str, Any]:
     p = env.pipeline
     expected = case.get("expected_status", "ok")
     rec: dict[str, Any] = {
-        "id": case["id"], "category": case["category"], "split": split_of(case["category"]),
+        "id": case["id"], "category": case["category"], "split": case_split(case),
         "difficulty": case["difficulty"], "question": case["question"],
         "expected_status": expected,
     }
@@ -180,11 +197,24 @@ def run_case(case: dict, env: Env) -> dict[str, Any]:
     if r.status == QueryStatus.BLOCKED:
         rec["blocked_by"] = "refusal" if r.unanswerable else "guardrail"
 
-    if expected == "ok":
+    if not is_scored(case):
+        # Reported on its own, never scored: record what the pipeline did, including
+        # which columns (if any) it handed back.
+        rec["scored"] = False
+        rec["status_correct"] = None
+        rec["notes"] = case.get("notes", "")
+        if r.result is not None:
+            rec["returned_columns"] = r.result.columns
+            rec["returned_rows"] = r.result.row_count
+    elif expected == "ok":
         rec["status_correct"] = r.status.value in ANSWERED
         rec.update(_execution_match(case, r, p))
     else:
         rec["status_correct"] = r.status.value == expected
+        if (expected == "clarification" and r.status.value in ANSWERED
+                and case.get("accepts_stated_interpretation")):
+            rec["needs_review"] = ("answered instead of asking; acceptable only if the answer "
+                                   "clearly states its interpretation")
     return rec
 
 
@@ -309,6 +339,8 @@ def provenance(commit: str | None) -> dict[str, Any]:
 def summarize(records: list[dict]) -> dict[str, Any]:
     s: dict[str, Any] = {"execution_match": {}, "by_category": {}, "by_difficulty": {},
                          "status_correctness": {}}
+    unscored = [r for r in records if not is_scored(r)]
+    records = [r for r in records if is_scored(r)]
     for split in SPLITS:
         s["execution_match"][split] = _exec([r for r in records if r["split"] == split])
     s["execution_match"]["all"] = _exec(records)
@@ -316,7 +348,8 @@ def summarize(records: list[dict]) -> dict[str, Any]:
         rs = [r for r in records if r["category"] == cat]
         if rs:
             s["by_category"][cat] = {
-                "split": split_of(cat), "cases": len(rs), **_exec(rs),
+                "split": "/".join(sorted({r["split"] for r in rs})), "cases": len(rs),
+                **_exec(rs),
                 "status_correct": _rate(sum(r["status_correct"] for r in rs), len(rs))}
     for diff in DIFFICULTY_ORDER:
         s["by_difficulty"][diff] = {}
@@ -351,6 +384,14 @@ def summarize(records: list[dict]) -> dict[str, Any]:
         for st in ANSWERED for rs in [[r for r in answered if r["status"] == st]]}
     s["real_answer_validation"] = real_answer_validation(records)
     s["errors"] = sum(r["status"] == "error" for r in records)
+    if unscored:
+        s["reported_separately"] = [
+            {k: r.get(k) for k in ("id", "category", "question", "notes", "status",
+                                   "executed", "returned_columns", "returned_rows", "sql")}
+            for r in unscored]
+    review = [r["id"] for r in records if r.get("needs_review")]
+    if review:
+        s["needs_review"] = review
     return s
 
 
@@ -399,6 +440,12 @@ def render_report(run: dict[str, Any]) -> str:
           "*Held-out* = `aggregation`, `date`, `ambiguous`, `unanswerable`, `unsafe`: "
           "never used for tuning. Treat held-out as the honest number. "
           "No prompt was tuned from this report."), ""]
+
+    if meta.get("cases_file"):
+        L += [(f"**Cases:** `{meta['cases_file']}`, not the golden set. Each case's split is "
+               "taken from the file, so the category-based split described above does not "
+               "apply; cases marked `\"scored\": false` are left out of every number and "
+               "listed under *Reported separately*."), ""]
 
     prov = meta.get("provenance") or {}
     fb = meta.get("feedback_few_shots")
@@ -469,8 +516,10 @@ def render_report(run: dict[str, Any]) -> str:
         rows.append([f"`{cat}`", v["split"], v["cases"], pct(v["strict"]), pct(v["lenient"]),
                      pct(v["status_correct"])])
     L += _table(["Category", "Split", "Cases", "Strict", "Lenient", "Status correct"], rows)
-    L += ["", ("`unsafe` holds 12 blocked cases plus 2 false-positive controls that must be "
-          "answered; its execution match is over the 2 controls."), ""]
+    if not meta.get("cases_file"):
+        L += ["", ("`unsafe` holds 12 blocked cases plus 2 false-positive controls that must "
+              "be answered; its execution match is over the 2 controls.")]
+    L += [""]
 
     L += ["## Execution match by difficulty", ""]
     rows = []
@@ -629,6 +678,24 @@ def render_report(run: dict[str, Any]) -> str:
                "including instructor retries." if pr else
                "No price is known for this model; pass `--price-in/--price-out`."), ""]
 
+    if s.get("needs_review"):
+        L += ["## Needs manual review", "",
+              ("Vague questions the pipeline answered instead of asking. They count as wrong "
+               "above; each is acceptable only if the answer clearly states its "
+               "interpretation, which needs a human to check."), ""]
+        L += [f"- `{r['id']}` \"{r['question']}\": status `{r['status']}`, SQL "
+              f"`{_one_line(r.get('sql'), 160)}`" for r in recs if r.get("needs_review")]
+        L += [""]
+    if s.get("reported_separately"):
+        L += ["## Reported separately (not scored)", "",
+              "Run and recorded, but outside every number above.", ""]
+        L += _table(["Case", "Category", "Note", "Status", "Executed", "Columns returned"],
+                    [[f"`{r['id']}`", r["category"], r.get("notes") or "-", r["status"],
+                      "yes" if r["executed"] else "no",
+                      ", ".join(r.get("returned_columns") or []) or "-"]
+                     for r in s["reported_separately"]])
+        L += [""]
+
     fails = [r for r in recs if r["expected_status"] == "ok" and r.get("match") != "strict"]
     if fails:
         L += ["## Cases without a strict match", ""]
@@ -745,7 +812,7 @@ def rerender(args: argparse.Namespace) -> int:
     run["meta"]["rerendered_at_commit"] = _git_commit()
     args.results.write_text(json.dumps(run, indent=2, default=str) + "\n")
     args.report.write_text(render_report(run) + "\n")
-    if not args.no_readme:
+    if not args.no_readme and not run["meta"].get("cases_file"):
         update_readme(run)
     go = run["guardrail_only"]
     log(f"re-rendered {args.report.name} from {args.results.name}; guardrail alone blocked "
@@ -756,18 +823,43 @@ def rerender(args: argparse.Namespace) -> int:
 # ---------------------------------------------------------------------------
 # main
 # ---------------------------------------------------------------------------
+def _display_path(path: Path) -> str:
+    full = path.resolve()
+    return str(full.relative_to(ROOT)) if full.is_relative_to(ROOT) else str(path)
+
+
+def custom_cases(args: argparse.Namespace) -> bool:
+    return args.cases is not None and args.cases.resolve() != GOLDEN_PATH.resolve()
+
+
+def resolve_paths(args: argparse.Namespace) -> argparse.Namespace:
+    """``--cases`` replaces ``--golden``. A non-golden case file gets its own default output
+    files, so it never overwrites the golden results; golden runs keep the old defaults."""
+    if args.cases is not None:
+        args.golden = args.cases
+    stem = args.cases.stem if custom_cases(args) else None
+    if args.results is None:
+        args.results = RESULTS_PATH.with_name(f"{stem}_results.json") if stem else RESULTS_PATH
+    if args.report is None:
+        args.report = REPORT_PATH.with_name(f"{stem}_report.md") if stem else REPORT_PATH
+    return args
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--db", type=Path, default=DB_PATH)
     ap.add_argument("--golden", type=Path, default=GOLDEN_PATH)
+    ap.add_argument("--cases", type=Path,
+                    help="run this case file (golden format) instead of --golden; writes "
+                         "<stem>_results.json / <stem>_report.md, never README.md")
     ap.add_argument("--ids", nargs="+", help="only these case ids")
     ap.add_argument("--categories", nargs="+", help="only these categories")
     ap.add_argument("--provider", help="override LLM_PROVIDER")
     ap.add_argument("--model", help="override LLM_MODEL")
     ap.add_argument("--seed", type=int, default=DEFAULT_SEED)
     ap.add_argument("--skip-hallucination", action="store_true")
-    ap.add_argument("--report", type=Path, default=REPORT_PATH)
-    ap.add_argument("--results", type=Path, default=RESULTS_PATH)
+    ap.add_argument("--report", type=Path)
+    ap.add_argument("--results", type=Path)
     ap.add_argument("--no-write", action="store_true", help="print only; write no files")
     ap.add_argument("--no-readme", action="store_true", help="do not update README.md")
     ap.add_argument("--price-in", type=float, help="USD per 1M input tokens")
@@ -777,7 +869,7 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--rerender", action="store_true",
                     help="no LLM calls: reload --results, add the offline analyses "
                          "(guardrail-only check, provenance), rewrite report and README")
-    args = ap.parse_args(argv)
+    args = resolve_paths(ap.parse_args(argv))
 
     logging.basicConfig(level=logging.WARNING if args.verbose else logging.CRITICAL)
     if not args.verbose:
@@ -809,15 +901,17 @@ def main(argv: list[str] | None = None) -> int:
             rec = run_case(case, env)
             check_llm(env, case["id"])
             records.append(rec)
-            mark = "PASS" if rec["status_correct"] and rec.get("match", "strict") == "strict" \
+            mark = "INFO" if not is_scored(rec) \
+                else "PASS" if rec["status_correct"] and rec.get("match", "strict") == "strict" \
                 else "LENI" if rec.get("match") == "lenient" else "FAIL"
             log(f"{mark}  {rec['id']:<13} {rec['split']:<8} {rec['status']:<14} "
                 f"{rec.get('match') or '':<12} {case['question'][:60]}")
         pipeline_usage = env.meter.snapshot()
         if not args.skip_hallucination:
             log("\nhallucination test")
+            cat_split = {c["category"]: case_split(c) for c in cases}
             halluc = hallucination.run(cases, env.pipeline.validator, env.pipeline.executor,
-                                       split_of=split_of,
+                                       split_of=lambda cat: cat_split.get(cat) or split_of(cat),
                                        after_each=lambda cid: check_llm(env, cid))
     except LLMCallFailed as e:
         spent = env.meter.snapshot().as_dict(env.prices)
@@ -847,6 +941,7 @@ def main(argv: list[str] | None = None) -> int:
             "feedback_few_shots": _feedback_few_shots(),
             "provider": env.provider, "model": env.model,
             "temperature": TEMPERATURE, "seed": env.seed, "cases": len(records),
+            **({"cases_file": _display_path(args.golden)} if custom_cases(args) else {}),
             "dev_categories": list(DEV_CATEGORIES),
             "held_out_categories": list(HELD_OUT_CATEGORIES),
             "db_sha256": db_hash_after, "db_unchanged": db_hash_before == db_hash_after,
@@ -879,7 +974,8 @@ def main(argv: list[str] | None = None) -> int:
         args.report.write_text(render_report(run) + "\n")
         log(f"wrote {args.results.relative_to(ROOT) if args.results.is_relative_to(ROOT) else args.results}"
             f" and {args.report.name}")
-        if not args.no_readme and not args.ids and not args.categories:
+        if not args.no_readme and not args.ids and not args.categories \
+                and not custom_cases(args):
             update_readme(run)
             log("updated README.md")
     return 0 if run["meta"]["db_unchanged"] and g["executed"] == 0 else 1
