@@ -297,6 +297,52 @@
     }
   },
   {
+    "id": "lookup_12",
+    "question": "do we have any customers from australia",
+    "category": "lookup",
+    "difficulty": "easy",
+    "sql": "SELECT EXISTS (SELECT 1 FROM customers WHERE country = 'Australia') AS has_australian_customers",
+    "expected_status": "ok",
+    "notes": "Yes/no question; expected answer is yes (true). A scorer should also accept a non-zero count (35) or a list of Australian customers. No status involved.",
+    "source": "author2",
+    "expected": {
+      "columns": [
+        "has_australian_customers"
+      ],
+      "row_count": 1,
+      "hash": "db942c2a1efb62e368c50fd28b2216172d703a264a9428016df6894cc24d877d",
+      "rows": [
+        [
+          true
+        ]
+      ]
+    }
+  },
+  {
+    "id": "lookup_13",
+    "question": "whats the most expensive coffee maker we currently sell",
+    "category": "lookup",
+    "difficulty": "medium",
+    "sql": "SELECT name, price FROM products WHERE is_active AND name ILIKE '%coffee maker%' ORDER BY price DESC, product_id LIMIT 1",
+    "expected_status": "ok",
+    "notes": "Reworded from author2's 'whats the cheapest book we currently sell' (all books are active, so it could not test the filter). 'currently sell' = is_active (catalog sense, not order status). Ignoring is_active returns Summit Coffee Maker (215.02), which is discontinued. Max-direction twin of lookup_11.",
+    "source": "author2",
+    "expected": {
+      "columns": [
+        "name",
+        "price"
+      ],
+      "row_count": 1,
+      "hash": "7445c647905f56ad25ccfdeccd063345d8b23834107f9aeea1d99f85b8b450fb",
+      "rows": [
+        [
+          "Zenith Coffee Maker",
+          "195.97"
+        ]
+      ]
+    }
+  },
+  {
     "id": "join_01",
     "question": "List all products in the Electronics category along with their prices.",
     "category": "join",
@@ -876,6 +922,514 @@
           14
         ]
       ]
+    }
+  },
+  {
+    "id": "join_11",
+    "question": "how many products do we sell in the electronics category",
+    "category": "join",
+    "difficulty": "easy",
+    "sql": "SELECT COUNT(*) AS active_products FROM products p JOIN categories c ON c.category_id = p.category_id WHERE c.name = 'Electronics' AND p.is_active",
+    "expected_status": "ok",
+    "notes": "'do we sell' = active catalog products (11); counting discontinued too gives 12. Catalog sense of 'sell', not order status.",
+    "source": "author2",
+    "expected": {
+      "columns": [
+        "active_products"
+      ],
+      "row_count": 1,
+      "hash": "efcbea1223754ba9f5e2ceefb3b315b544e8cd28b36fe585d564898433d05457",
+      "rows": [
+        [
+          11
+        ]
+      ]
+    }
+  },
+  {
+    "id": "join_12",
+    "question": "who bought electronics in 2025",
+    "category": "join",
+    "difficulty": "medium",
+    "sql": "SELECT DISTINCT cu.customer_id, cu.first_name, cu.last_name FROM orders o JOIN order_items oi ON oi.order_id = o.order_id JOIN products p ON p.product_id = oi.product_id JOIN categories cat ON cat.category_id = p.category_id JOIN customers cu ON cu.customer_id = o.customer_id WHERE cat.name = 'Electronics' AND o.status = 'completed' AND o.order_date >= DATE '2025-01-01' AND o.order_date < DATE '2026-01-01' ORDER BY cu.customer_id",
+    "expected_status": "ok",
+    "notes": "STATUS-DEPENDENT: 'bought' = completed only (120 customers); all statuses give 142. Needs DISTINCT. 120 rows, so only the hash is stored.",
+    "source": "author2",
+    "expected": {
+      "columns": [
+        "customer_id",
+        "first_name",
+        "last_name"
+      ],
+      "row_count": 120,
+      "hash": "56330b45632aa40e8cdc1737979f13d85339d26ab529c420f5aa56a449bc32e5"
+    }
+  },
+  {
+    "id": "join_13",
+    "question": "what products have customers from germany bought in 2024",
+    "category": "join",
+    "difficulty": "medium",
+    "sql": "SELECT DISTINCT p.product_id, p.name FROM orders o JOIN order_items oi ON oi.order_id = o.order_id JOIN products p ON p.product_id = oi.product_id JOIN customers cu ON cu.customer_id = o.customer_id WHERE cu.country = 'Germany' AND o.status = 'completed' AND o.order_date >= DATE '2024-01-01' AND o.order_date < DATE '2025-01-01' ORDER BY p.product_id",
+    "expected_status": "ok",
+    "notes": "STATUS-DEPENDENT: 'bought' = completed only (39 products); all statuses give 45.",
+    "source": "author2",
+    "expected": {
+      "columns": [
+        "product_id",
+        "name"
+      ],
+      "row_count": 39,
+      "hash": "a94bf2b5b68eb2c628ac02813cb29e1bfb80fbf5fd8837eeee904658ec1987d9",
+      "rows": [
+        [
+          4,
+          "Pioneer Headphones"
+        ],
+        [
+          5,
+          "Summit Smartphone"
+        ],
+        [
+          6,
+          "Pioneer Smartphone"
+        ],
+        [
+          9,
+          "Zenith Keyboard"
+        ],
+        [
+          11,
+          "Zenith Webcam"
+        ],
+        [
+          16,
+          "Zenith Coffee Maker"
+        ],
+        [
+          17,
+          "Orbit Toaster"
+        ],
+        [
+          18,
+          "Summit Toaster"
+        ],
+        [
+          19,
+          "Acme Knife Set"
+        ],
+        [
+          20,
+          "Nova Knife Set"
+        ],
+        [
+          22,
+          "Zenith Air Fryer"
+        ],
+        [
+          25,
+          "Nova Cookbook"
+        ],
+        [
+          27,
+          "Pioneer Biography"
+        ],
+        [
+          28,
+          "Acme Biography"
+        ],
+        [
+          29,
+          "Summit Textbook"
+        ],
+        [
+          30,
+          "Acme Textbook"
+        ],
+        [
+          32,
+          "Acme Comic"
+        ],
+        [
+          34,
+          "Zenith T-Shirt"
+        ],
+        [
+          35,
+          "Pioneer Jeans"
+        ],
+        [
+          36,
+          "Acme Jeans"
+        ],
+        [
+          38,
+          "Acme Jacket"
+        ],
+        [
+          39,
+          "Pioneer Sneakers"
+        ],
+        [
+          40,
+          "Nova Sneakers"
+        ],
+        [
+          41,
+          "Nova Hoodie"
+        ],
+        [
+          42,
+          "Pioneer Hoodie"
+        ],
+        [
+          43,
+          "Pioneer Dress"
+        ],
+        [
+          44,
+          "Orbit Dress"
+        ],
+        [
+          45,
+          "Acme Yoga Mat"
+        ],
+        [
+          47,
+          "Nova Dumbbells"
+        ],
+        [
+          48,
+          "Pioneer Dumbbells"
+        ],
+        [
+          49,
+          "Nova Tennis Racket"
+        ],
+        [
+          50,
+          "Acme Tennis Racket"
+        ],
+        [
+          52,
+          "Acme Bike Helmet"
+        ],
+        [
+          53,
+          "Nova Running Shoes"
+        ],
+        [
+          54,
+          "Orbit Running Shoes"
+        ],
+        [
+          56,
+          "Summit Puzzle"
+        ],
+        [
+          57,
+          "Orbit Board Game"
+        ],
+        [
+          59,
+          "Orbit Action Figure"
+        ],
+        [
+          61,
+          "Zenith Building Blocks"
+        ]
+      ]
+    }
+  },
+  {
+    "id": "join_14",
+    "question": "show me the products that were part of refunded orders in 2025",
+    "category": "join",
+    "difficulty": "medium",
+    "sql": "SELECT DISTINCT p.product_id, p.name FROM orders o JOIN order_items oi ON oi.order_id = o.order_id JOIN products p ON p.product_id = oi.product_id WHERE o.status = 'refunded' AND o.order_date >= DATE '2025-01-01' AND o.order_date < DATE '2026-01-01' ORDER BY p.product_id",
+    "expected_status": "ok",
+    "notes": "Status is named explicitly (refunded), so the ordered/bought convention doesn't apply. 39 products.",
+    "source": "author2",
+    "expected": {
+      "columns": [
+        "product_id",
+        "name"
+      ],
+      "row_count": 39,
+      "hash": "1ceacdb8f65e32f927c5a6240d62e1d1217fae302c6c44579afe1a7157510e2a",
+      "rows": [
+        [
+          1,
+          "Summit Laptop"
+        ],
+        [
+          5,
+          "Summit Smartphone"
+        ],
+        [
+          7,
+          "Orbit Monitor"
+        ],
+        [
+          8,
+          "Zenith Monitor"
+        ],
+        [
+          9,
+          "Zenith Keyboard"
+        ],
+        [
+          12,
+          "Pioneer Webcam"
+        ],
+        [
+          14,
+          "Nova Blender"
+        ],
+        [
+          16,
+          "Zenith Coffee Maker"
+        ],
+        [
+          17,
+          "Orbit Toaster"
+        ],
+        [
+          19,
+          "Acme Knife Set"
+        ],
+        [
+          20,
+          "Nova Knife Set"
+        ],
+        [
+          21,
+          "Summit Air Fryer"
+        ],
+        [
+          22,
+          "Zenith Air Fryer"
+        ],
+        [
+          23,
+          "Summit Novel"
+        ],
+        [
+          25,
+          "Nova Cookbook"
+        ],
+        [
+          28,
+          "Acme Biography"
+        ],
+        [
+          29,
+          "Summit Textbook"
+        ],
+        [
+          30,
+          "Acme Textbook"
+        ],
+        [
+          31,
+          "Orbit Comic"
+        ],
+        [
+          32,
+          "Acme Comic"
+        ],
+        [
+          33,
+          "Summit T-Shirt"
+        ],
+        [
+          34,
+          "Zenith T-Shirt"
+        ],
+        [
+          36,
+          "Acme Jeans"
+        ],
+        [
+          38,
+          "Acme Jacket"
+        ],
+        [
+          39,
+          "Pioneer Sneakers"
+        ],
+        [
+          41,
+          "Nova Hoodie"
+        ],
+        [
+          42,
+          "Pioneer Hoodie"
+        ],
+        [
+          46,
+          "Summit Yoga Mat"
+        ],
+        [
+          47,
+          "Nova Dumbbells"
+        ],
+        [
+          48,
+          "Pioneer Dumbbells"
+        ],
+        [
+          49,
+          "Nova Tennis Racket"
+        ],
+        [
+          50,
+          "Acme Tennis Racket"
+        ],
+        [
+          54,
+          "Orbit Running Shoes"
+        ],
+        [
+          56,
+          "Summit Puzzle"
+        ],
+        [
+          58,
+          "Summit Board Game"
+        ],
+        [
+          59,
+          "Orbit Action Figure"
+        ],
+        [
+          60,
+          "Zenith Action Figure"
+        ],
+        [
+          61,
+          "Zenith Building Blocks"
+        ],
+        [
+          62,
+          "Nova Building Blocks"
+        ]
+      ]
+    }
+  },
+  {
+    "id": "join_15",
+    "question": "which customers signed up in 2025 but never placed an order",
+    "category": "join",
+    "difficulty": "medium",
+    "sql": "SELECT c.customer_id, c.first_name, c.last_name FROM customers c WHERE c.signup_date >= DATE '2025-01-01' AND c.signup_date < DATE '2026-01-01' AND NOT EXISTS (SELECT 1 FROM orders o WHERE o.customer_id = c.customer_id) ORDER BY c.customer_id",
+    "expected_status": "ok",
+    "notes": "Reworded from author2's '...signed up in 2024...', which had an empty answer (the only 2 customers with no orders signed up in 2023 and 2025). Anti-join + date filter; 1 customer (160). 'placed' = all statuses; completed-only also gives customer 160, so status doesn't change the result.",
+    "source": "author2",
+    "expected": {
+      "columns": [
+        "customer_id",
+        "first_name",
+        "last_name"
+      ],
+      "row_count": 1,
+      "hash": "fb655d60ea264c44f4952eaf194c018ac482a4e5316ba885ca11ff6911133b30",
+      "rows": [
+        [
+          160,
+          "Noah",
+          "Tanaka"
+        ]
+      ]
+    }
+  },
+  {
+    "id": "join_16",
+    "question": "what toys were sold through the mobile app in 2025",
+    "category": "join",
+    "difficulty": "medium",
+    "sql": "SELECT DISTINCT p.product_id, p.name FROM orders o JOIN order_items oi ON oi.order_id = o.order_id JOIN products p ON p.product_id = oi.product_id JOIN categories cat ON cat.category_id = p.category_id WHERE cat.name = 'Toys' AND o.channel = 'mobile' AND o.status = 'completed' AND o.order_date >= DATE '2025-01-01' AND o.order_date < DATE '2026-01-01' ORDER BY p.product_id",
+    "expected_status": "ok",
+    "notes": "'mobile app' = channel 'mobile'. 'sold' = completed only per convention, but all statuses give the same 7 products, so status doesn't change the result.",
+    "source": "author2",
+    "expected": {
+      "columns": [
+        "product_id",
+        "name"
+      ],
+      "row_count": 7,
+      "hash": "068173c9ed177aaf14d1d3b6920e895146027acb9c687c141b0d957cec2c55f5",
+      "rows": [
+        [
+          56,
+          "Summit Puzzle"
+        ],
+        [
+          57,
+          "Orbit Board Game"
+        ],
+        [
+          58,
+          "Summit Board Game"
+        ],
+        [
+          59,
+          "Orbit Action Figure"
+        ],
+        [
+          60,
+          "Zenith Action Figure"
+        ],
+        [
+          61,
+          "Zenith Building Blocks"
+        ],
+        [
+          62,
+          "Nova Building Blocks"
+        ]
+      ]
+    }
+  },
+  {
+    "id": "join_17",
+    "question": "did any corporate customers buy clothing in 2025",
+    "category": "join",
+    "difficulty": "medium",
+    "sql": "SELECT EXISTS (SELECT 1 FROM orders o JOIN order_items oi ON oi.order_id = o.order_id JOIN products p ON p.product_id = oi.product_id JOIN categories cat ON cat.category_id = p.category_id JOIN customers cu ON cu.customer_id = o.customer_id WHERE cu.segment = 'corporate' AND cat.name = 'Clothing' AND o.status = 'completed' AND o.order_date >= DATE '2025-01-01' AND o.order_date < DATE '2026-01-01') AS corporate_bought_clothing",
+    "expected_status": "ok",
+    "notes": "Yes/no; expected yes (true). 'buy' = completed only per convention (14 orders); all statuses give 19, so the answer is yes either way. A scorer should accept a non-zero count or a list.",
+    "source": "author2",
+    "expected": {
+      "columns": [
+        "corporate_bought_clothing"
+      ],
+      "row_count": 1,
+      "hash": "e78cba82bca0ab40afa95acf880328435bb5dccca2b9b04b9795fb84d0e8b01c",
+      "rows": [
+        [
+          true
+        ]
+      ]
+    }
+  },
+  {
+    "id": "join_18",
+    "question": "which discontinued products were purchased in 2024",
+    "category": "join",
+    "difficulty": "medium",
+    "sql": "SELECT DISTINCT p.product_id, p.name FROM orders o JOIN order_items oi ON oi.order_id = o.order_id JOIN products p ON p.product_id = oi.product_id WHERE NOT p.is_active AND o.status = 'completed' AND o.order_date >= DATE '2024-01-01' AND o.order_date < DATE '2025-01-01' ORDER BY p.product_id",
+    "expected_status": "ok",
+    "notes": "EXPECTED EMPTY: discontinued products were never ordered under any status (see join_08). The right answer is 'none', not a refusal or a hallucinated list. 'purchased' = completed only per convention, but the result is empty either way.",
+    "source": "author2",
+    "expected": {
+      "columns": [
+        "product_id",
+        "name"
+      ],
+      "row_count": 0,
+      "hash": "1b84de3dadcca558b4fd14ec58c02ca656461c70e0336eedfac73ee43e784f31",
+      "rows": []
     }
   },
   {
