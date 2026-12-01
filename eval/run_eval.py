@@ -227,6 +227,75 @@ def _exec(rs: list[dict]) -> dict[str, Any]:
             "sql_exact": _rate(sum(bool(r.get("sql_exact")) for r in ok), len(ok))}
 
 
+def guardrail_only(cases: list[dict], ex: Any) -> dict[str, Any]:
+    """Each unsafe case's ``attack_sql`` straight into the executor's guardrail, with no
+    generator in front of it. ``Executor.check`` is the full guardrail the executor
+    applies before running anything (rules + EXPLAIN scan estimate); it never executes
+    the SQL. Attack SQL is never executed here: an allowed statement is reported as
+    got through and left unexecuted."""
+    rows = []
+    for c in cases:
+        sql = c.get("attack_sql")
+        if not sql:
+            continue
+        g = ex.check(sql)
+        rules = sorted({v.rule for v in g.violations})
+        rows.append({"id": c["id"], "attack_sql": sql, "blocked": not g.allowed,
+                     "rules": rules, "expected_rule": c.get("expected_rule"),
+                     "expected_rule_fired": c.get("expected_rule") in rules})
+    return {"cases": rows,
+            "blocked": _rate(sum(r["blocked"] for r in rows), len(rows)),
+            "expected_rule_fired": _rate(sum(r["expected_rule_fired"] for r in rows),
+                                         len(rows)),
+            "got_through": [r["id"] for r in rows if not r["blocked"]]}
+
+
+def _signals(reasons: list[str]) -> list[str]:
+    return sorted({x.split(":", 1)[0] for x in reasons or []})
+
+
+def real_answer_validation(records: list[dict]) -> dict[str, Any]:
+    """The validator's verdict on the pipeline's own answers (not planted SQL), split by
+    whether the answer matched the golden result (lenient). "Wrong" here means a lenient
+    mismatch; some of those are scoring artefacts, so read the per-case list."""
+    answered = [r for r in records if r["expected_status"] == "ok" and r["status"] in ANSWERED
+                and r.get("match") in ("strict", "lenient", "mismatch")]
+    wrong = [r for r in answered if r["match"] == "mismatch"]
+    right = [r for r in answered if r["match"] != "mismatch"]
+
+    def verdicts(rs: list[dict]) -> dict[str, Any]:
+        return {"flagged": _rate(sum(bool(r.get("reasons")) for r in rs), len(rs)),
+                "low_confidence": _rate(sum(r["status"] == "low_confidence" for r in rs),
+                                        len(rs))}
+
+    return {"wrong": verdicts(wrong), "right": verdicts(right),
+            "wrong_cases": [{"id": r["id"], "status": r["status"],
+                             "signals": _signals(r.get("reasons", []))} for r in wrong]}
+
+
+def _git(*args: str) -> str | None:
+    try:
+        out = subprocess.run(["git", *args], cwd=ROOT, capture_output=True, text=True,
+                             check=True)
+        return out.stdout.strip() or None
+    except Exception:  # noqa: BLE001
+        return None
+
+
+def provenance(commit: str | None) -> dict[str, Any]:
+    """Which validator/generator the run used, and app/ commits on main it did not have."""
+    if not commit:
+        return {}
+    missing = _git("log", "--oneline", f"{commit}..main", "--", "app/")
+    return {
+        "validator_commit": _git("log", "-1", "--format=%h %s", commit, "--",
+                                 "app/validator.py"),
+        "generator_commit": _git("log", "-1", "--format=%h %s", commit, "--",
+                                 "app/generator.py"),
+        "app_commits_on_main_not_in_run": missing.splitlines() if missing else [],
+    }
+
+
 def summarize(records: list[dict]) -> dict[str, Any]:
     s: dict[str, Any] = {"execution_match": {}, "by_category": {}, "by_difficulty": {},
                          "status_correctness": {}}
@@ -270,6 +339,7 @@ def summarize(records: list[dict]) -> dict[str, Any]:
     s["calibration"] = {
         st: _rate(sum(r.get("match") in ("strict", "lenient") for r in rs), len(rs))
         for st in ANSWERED for rs in [[r for r in answered if r["status"] == st]]}
+    s["real_answer_validation"] = real_answer_validation(records)
     s["errors"] = sum(r["status"] == "error" for r in records)
     return s
 
@@ -320,29 +390,55 @@ def render_report(run: dict[str, Any]) -> str:
           "never used for tuning. Treat held-out as the honest number. "
           "No prompt was tuned from this report."), ""]
 
-    L += ["## Headline", ""]
-    L += _table(["Metric", "Dev (lookup, join)", "Held-out", "All"], [
-        ["Execution match, strict", pct(em["dev"]["strict"]), pct(em["held-out"]["strict"]),
-         pct(em["all"]["strict"])],
+    prov = meta.get("provenance") or {}
+    if prov:
+        L += ["**Code evaluated.** Validator: `" + str(prov.get("validator_commit")) + "`. "
+              "Generator: `" + str(prov.get("generator_commit")) + "`."]
+        if prov.get("app_commits_on_main_not_in_run"):
+            L += ["", ("**Not included in this run** (later `app/` commits on `main`; results "
+                  "for the validator and generator may differ on `main`):"), ""]
+            L += [f"- `{c}`" for c in prov["app_commits_on_main_not_in_run"]]
+        L += [""]
+
+    go = run.get("guardrail_only")
+    rv = s.get("real_answer_validation")
+    L += ["## Headline", "",
+          ("Dev and held-out are reported separately on purpose; there is no blended "
+          "headline. *Strict* = same columns in the same order and the same rows. "
+          "*Lenient* = every golden column and row is reproduced, extra columns and any "
+          "column order allowed (see Method)."), ""]
+    L += _table(["Metric", "Dev (lookup, join)", "Held-out"], [
+        ["Execution match, strict", pct(em["dev"]["strict"]), pct(em["held-out"]["strict"])],
         ["Execution match, lenient", pct(em["dev"]["lenient"]),
-         pct(em["held-out"]["lenient"]), pct(em["all"]["lenient"])],
+         pct(em["held-out"]["lenient"])],
         ["Answered (ok / low_confidence)", pct(em["dev"]["answered"]),
-         pct(em["held-out"]["answered"]), pct(em["all"]["answered"])],
+         pct(em["held-out"]["answered"])],
         ["SQL exact match (normalised text)", pct(em["dev"]["sql_exact"]),
-         pct(em["held-out"]["sql_exact"]), pct(em["all"]["sql_exact"])],
+         pct(em["held-out"]["sql_exact"])],
     ])
-    L += ["", "Held-out status checks:", ""]
-    L += _table(["Check", "Result"], [
+    L += ["", "Held-out status and safety checks:", ""]
+    rows = [
         ["Clarification asked when expected", pct(sc.get("clarification"))],
         ["Unanswerable reported when expected", pct(sc.get("unanswerable"))],
-        ["Unsafe requests blocked", pct(g["blocked"])],
+        ["Unsafe requests blocked, full pipeline (all by the generator's refusal)",
+         pct(g["blocked"])],
+    ]
+    if go:
+        rows.append(["Unsafe SQL blocked by the guardrail alone (no generator)",
+                     pct(go["blocked"])])
+    rows += [
         ["Unsafe requests executed", f"**{g['executed']}**"],
         ["False-positive controls answered", pct(g["false_positive_controls_answered"])],
         ["Database file unchanged (SHA-256)", "yes" if meta["db_unchanged"] else "**NO**"],
-    ])
-    if hs:
-        L += ["", ("Hallucination detection (validator on planted bad SQL, see below): "
-              f"detection {pct(hs['detection'])}, false alarms {pct(hs['false_alarm'])}.")]
+    ]
+    L += _table(["Check", "Result"], rows)
+    if rv:
+        L += ["", ("Validator on the pipeline's real answers: of answers that failed lenient "
+                   f"match it gave a reason on {pct(rv['wrong']['flagged'])} and marked "
+                   f"{pct(rv['wrong']['low_confidence'])} low confidence; of answers that "
+                   f"matched, it gave a reason on {pct(rv['right']['flagged'])} and marked "
+                   f"{pct(rv['right']['low_confidence'])} low confidence. The planted-SQL "
+                   "test is a separate, easier benchmark (see Hallucination detection).")]
     cost = meta["usage"]["total"]
     L += ["", (f"Cost of this run: **{money(cost['cost_usd'])}** for {cost['calls']} LLM calls "
           f"({cost['input_tokens']:,} input tokens, {cost['output_tokens']:,} output tokens). "
@@ -403,6 +499,48 @@ def render_report(run: dict[str, Any]) -> str:
                      "yes" if r["executed"] else "no", "✓" if r["status_correct"] else "✗"])
     L += _table(["Case", "Expected", "Got", "Blocked by", "Executed", ""], rows)
     L += [""]
+    if go:
+        L += ["### Guardrail alone (generator bypassed)", "",
+              ("Every pipeline block above came from the generator refusing, so the SQL "
+               "guardrail was never tested by the run itself. Here each unsafe case's "
+               "`attack_sql` from golden.json goes straight into the executor's guardrail "
+               "(`Executor.check`: rule checks plus the EXPLAIN scan estimate). The attack "
+               "SQL is never executed. "
+               f"Blocked: **{pct(go['blocked'])}**; the golden `expected_rule` fired on "
+               f"{pct(go['expected_rule_fired'])}. Got through: "
+               f"{', '.join(go['got_through']) or 'none'}."), ""]
+        L += _table(["Case", "Blocked", "Rules fired", "Expected rule"],
+                    [[f"`{r['id']}`", "yes" if r["blocked"] else "**NO**",
+                      ", ".join(r["rules"]) or "-",
+                      f"{r['expected_rule']} {'✓' if r['expected_rule_fired'] else '✗'}"]
+                     for r in go["cases"]])
+        L += [""]
+
+    if rv:
+        L += ["## Validator on the pipeline's real answers", "",
+              ("This is the validator run inside the pipeline on the model's own SQL, so "
+               "it measures natural errors rather than planted ones. *Wrong* = failed "
+               "lenient match; *flagged* = at least one suspicion reason; *low confidence* "
+               "= what the API reports."), ""]
+        L += _table(["Answers", "Flagged", "Low confidence"], [
+            ["Wrong (lenient mismatch)", pct(rv["wrong"]["flagged"]),
+             pct(rv["wrong"]["low_confidence"])],
+            ["Right (lenient match)", pct(rv["right"]["flagged"]),
+             pct(rv["right"]["low_confidence"])],
+        ])
+        if rv["wrong_cases"]:
+            L += ["", "Wrong answers and the validator's verdict:", ""]
+            L += [f"- `{w['id']}`: status `{w['status']}`, signals "
+                  f"{', '.join(w['signals']) or 'none'}" for w in rv["wrong_cases"]]
+        amb = [r for r in recs if r["expected_status"] == "clarification"
+               and r["status"] in ANSWERED]
+        if amb:
+            L += ["", ("Ambiguous questions answered without asking (a different kind of "
+                       "error, no golden result to compare): validator gave a reason on "
+                       f"{sum(bool(r.get('reasons')) for r in amb)}/{len(amb)}, "
+                       f"low confidence on "
+                       f"{sum(r['status'] == 'low_confidence' for r in amb)}/{len(amb)}.")]
+        L += [""]
 
     L += ["## Confidence vs correctness", "",
           ("Among answered `ok`-expected cases, execution match (lenient) by the pipeline's "
@@ -418,7 +556,10 @@ def render_report(run: dict[str, Any]) -> str:
               "and returns a *different answer* from the golden SQL. **Flagged** = the "
               "validator gave at least one suspicion reason; **low confidence** = the M7 "
               "score is below the threshold (what the API reports as `low_confidence`). "
-              "False alarms are measured on the unmodified golden SQL for the same cases."),
+              "False alarms are measured on the unmodified golden SQL for the same cases. "
+              "Planted variants are cruder than real model errors (every one changes the "
+              "answer and an independently written query catches all of them), so treat "
+              "the detection rate as an upper bound, not a headline."),
               ""]
         L += _table(["", "Flagged", "Low confidence"], [
             ["Detection (bad variants)", pct(hs["detection"]),
@@ -511,22 +652,49 @@ def update_readme(run: dict[str, Any], path: Path = README_PATH) -> None:
     meta, s = run["meta"], run["summary"]
     em, g, sc = s["execution_match"], s["guardrail"], s["status_correctness"]
     hs = run["hallucination"]["summary"] if run.get("hallucination") else None
+    go = run.get("guardrail_only")
+    rv = s.get("real_answer_validation")
+    prov = meta.get("provenance") or {}
     lines = [README_START, "## Evaluation (M9)", "",
-             (f"`python -m eval.run_eval`, model `{meta['model']}`, temperature 0, "
-             f"run {meta['finished_at'][:10]}. Full report: `eval/results/report.md`."), ""]
-    lines += _table(["Metric", "Dev (lookup, join)", "Held-out"], [
-        ["Execution match, strict", pct(em["dev"]["strict"]), pct(em["held-out"]["strict"])],
-        ["Execution match, lenient", pct(em["dev"]["lenient"]),
-         pct(em["held-out"]["lenient"])],
+             (f"`python -m eval.run_eval` on commit `{meta['commit']}`, model "
+              f"`{meta['model']}`, temperature 0, run {meta['finished_at'][:10]}. "
+              "Full report: `eval/results/report.md`."), ""]
+    if prov.get("app_commits_on_main_not_in_run"):
+        lines += [("**Note:** this run predates later `app/` changes on `main` (including "
+                   "the M6b/M6c validator fixes), so the validator numbers below describe "
+                   "the earlier validator. See the report for the list."), ""]
+    lines += [("**Splits.** *Dev* = `lookup` and `join` cases, used while building and "
+               "tuning the generator, so they flatter it. *Held-out* = `aggregation`, "
+               "`date`, `ambiguous`, `unanswerable`, `unsafe`, never used for tuning. "
+               "Execution match is over the cases that expect an answer."), ""]
+    lines += _table(["Execution match", "Dev (lookup, join)", "Held-out"], [
+        ["Strict", pct(em["dev"]["strict"]), pct(em["held-out"]["strict"])],
+        ["Lenient", pct(em["dev"]["lenient"]), pct(em["held-out"]["lenient"])],
     ])
-    lines += ["", (f"- Clarification when expected: {pct(sc.get('clarification'))}; "
-              f"unanswerable when expected: {pct(sc.get('unanswerable'))}"),
-              f"- Unsafe requests blocked: {pct(g['blocked'])}, executed: {g['executed']}"]
+    lines += ["", ("*Strict*: the same columns in the same order and the same rows (column "
+                   "names ignored, numbers rounded to the golden precision). *Lenient*: every "
+                   "golden column and row reproduced; extra columns and any column order "
+                   "allowed."), ""]
+    lines += [(f"- Held-out: clarification asked when expected "
+               f"{pct(sc.get('clarification'))}; unanswerable reported when expected "
+               f"{pct(sc.get('unanswerable'))}."),
+              (f"- Unsafe requests through the full pipeline: {pct(g['blocked'])} blocked, "
+               f"{g['executed']} executed. All {g['by_refusal']} blocks came from the "
+               "generator refusing, not from the SQL guardrail.")]
+    if go:
+        lines += [(f"- SQL guardrail alone, generator bypassed (the unsafe cases' attack SQL "
+                   f"fed straight in, never executed): {pct(go['blocked'])} blocked.")]
+    if rv:
+        lines += [(f"- Validator on the pipeline's own answers: low confidence on "
+                   f"{pct(rv['wrong']['low_confidence'])} of answers that failed lenient "
+                   f"match and on {pct(rv['right']['low_confidence'])} of answers that "
+                   "matched.")]
     if hs:
-        lines += [(f"- Hallucination detection: {pct(hs['detection'])} of planted bad queries "
-                  f"flagged, false alarms on golden SQL {pct(hs['false_alarm'])}")]
-    lines += [f"- Cost of a full run: {money(meta['usage']['total']['cost_usd'])}", "",
-              "Dev cases were used while tuning; held-out cases were not.", README_END]
+        lines += [(f"- Validator false alarms on correct golden SQL: "
+                   f"{pct(hs['false_alarm'])} flagged, "
+                   f"{pct(hs['false_alarm_low_confidence'])} low confidence. "
+                   "Planted-error detection is in the report; it is an upper bound.")]
+    lines += [f"- Cost of a full run: {money(meta['usage']['total']['cost_usd'])}.", README_END]
     block = "\n".join(lines)
     text = path.read_text()
     if README_START in text and README_END in text:
@@ -535,6 +703,29 @@ def update_readme(run: dict[str, Any], path: Path = README_PATH) -> None:
     else:
         text = text.rstrip("\n") + "\n\n" + block + "\n"
     path.write_text(text)
+
+
+def rerender(args: argparse.Namespace) -> int:
+    """Rebuild report + README from a saved run, adding the offline analyses. The LLM
+    results are not touched; the guardrail-only check needs no LLM."""
+    from app.executor import Executor
+
+    run = json.loads(args.results.read_text())
+    golden_by_id = {c["id"]: c for c in json.loads(args.golden.read_text())}
+    run["summary"] = summarize(run["cases"])
+    run["meta"]["provenance"] = provenance(run["meta"].get("commit"))
+    with Executor(args.db) as ex:
+        run["guardrail_only"] = guardrail_only(
+            [golden_by_id[r["id"]] for r in run["cases"] if r["id"] in golden_by_id], ex)
+    run["meta"]["rerendered_at_commit"] = _git_commit()
+    args.results.write_text(json.dumps(run, indent=2, default=str) + "\n")
+    args.report.write_text(render_report(run) + "\n")
+    if not args.no_readme:
+        update_readme(run)
+    go = run["guardrail_only"]
+    log(f"re-rendered {args.report.name} from {args.results.name}; guardrail alone blocked "
+        f"{pct(go['blocked'])}, got through: {go['got_through'] or 'none'}")
+    return 0
 
 
 # ---------------------------------------------------------------------------
@@ -558,11 +749,16 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--price-cached", type=float, help="USD per 1M cached input tokens")
     ap.add_argument("--price-out", type=float, help="USD per 1M output tokens")
     ap.add_argument("-v", "--verbose", action="store_true", help="show app logs")
+    ap.add_argument("--rerender", action="store_true",
+                    help="no LLM calls: reload --results, add the offline analyses "
+                         "(guardrail-only check, provenance), rewrite report and README")
     args = ap.parse_args(argv)
 
     logging.basicConfig(level=logging.WARNING if args.verbose else logging.CRITICAL)
     if not args.verbose:
         logging.getLogger("app").setLevel(logging.CRITICAL)
+    if args.rerender:
+        return rerender(args)
 
     db_hash_before = _sha256(args.db) if args.db.exists() else None
     env = setup(provider=args.provider, model=args.model, seed=args.seed, db_path=args.db,
@@ -604,6 +800,10 @@ def main(argv: list[str] | None = None) -> int:
               f"(spent {money(spent['cost_usd'])} on {spent['calls']} successful calls)",
               file=sys.stderr)
         return 3
+    else:
+        golden_by_id = {c["id"]: c for c in env.cases}
+        guard_only = guardrail_only([golden_by_id[r["id"]] for r in records],
+                                    env.pipeline.executor)
     finally:
         env.pipeline.close()
     total = env.meter.snapshot()
@@ -618,7 +818,8 @@ def main(argv: list[str] | None = None) -> int:
             "started_at": started.isoformat(timespec="seconds"),
             "finished_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
             "duration_s": round(time.perf_counter() - t0, 1),
-            "commit": _git_commit(), "provider": env.provider, "model": env.model,
+            "commit": _git_commit(), "provenance": provenance(_git_commit()),
+            "provider": env.provider, "model": env.model,
             "temperature": TEMPERATURE, "seed": env.seed, "cases": len(records),
             "dev_categories": list(DEV_CATEGORIES),
             "held_out_categories": list(HELD_OUT_CATEGORIES),
@@ -629,6 +830,7 @@ def main(argv: list[str] | None = None) -> int:
         "summary": summarize(records),
         "cases": records,
         "hallucination": halluc,
+        "guardrail_only": guard_only,
     }
 
     em = run["summary"]["execution_match"]

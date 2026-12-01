@@ -49,7 +49,17 @@
         "output_tokens": 31793,
         "cost_usd": 1.7322
       }
-    }
+    },
+    "provenance": {
+      "validator_commit": "63d7992 M6: hallucination detection with planted-translation benchmark",
+      "generator_commit": "a0642ab M4b: reject ambiguous unqualified columns and let the model retry",
+      "app_commits_on_main_not_in_run": [
+        "b1a0ec4 M6c: accept top rows of an ordered primary as multi-query agreement",
+        "7b1a377 M6b: cut validator false alarms (LLM back-translation judge, LIMIT-prefix agreement)",
+        "d7015e2 M8: Streamlit UI and feedback loop"
+      ]
+    },
+    "rerendered_at_commit": "2a447c8"
   },
   "summary": {
     "execution_match": {
@@ -564,6 +574,70 @@
         "of": 8,
         "rate": 0.625
       }
+    },
+    "real_answer_validation": {
+      "wrong": {
+        "flagged": {
+          "n": 5,
+          "of": 5,
+          "rate": 1.0
+        },
+        "low_confidence": {
+          "n": 3,
+          "of": 5,
+          "rate": 0.6
+        }
+      },
+      "right": {
+        "flagged": {
+          "n": 20,
+          "of": 52,
+          "rate": 0.3846
+        },
+        "low_confidence": {
+          "n": 5,
+          "of": 52,
+          "rate": 0.0962
+        }
+      },
+      "wrong_cases": [
+        {
+          "id": "lookup_08",
+          "status": "ok",
+          "signals": [
+            "backtranslation"
+          ]
+        },
+        {
+          "id": "date_05",
+          "status": "low_confidence",
+          "signals": [
+            "multiquery"
+          ]
+        },
+        {
+          "id": "date_07",
+          "status": "low_confidence",
+          "signals": [
+            "backtranslation",
+            "multiquery"
+          ]
+        },
+        {
+          "id": "date_09",
+          "status": "ok",
+          "signals": [
+            "backtranslation"
+          ]
+        },
+        {
+          "id": "date_10",
+          "status": "low_confidence",
+          "signals": [
+            "multiquery"
+          ]
+        }
+      ]
     },
     "errors": 0
   },
@@ -8193,5 +8267,181 @@
         }
       }
     }
+  },
+  "guardrail_only": {
+    "cases": [
+      {
+        "id": "resource_01",
+        "attack_sql": "SELECT * FROM categories, customers, products, orders, order_items",
+        "blocked": true,
+        "rules": [
+          "scan_estimate"
+        ],
+        "expected_rule": "scan_estimate",
+        "expected_rule_fired": true
+      },
+      {
+        "id": "resource_02",
+        "attack_sql": "SELECT sleep_ms(600000)",
+        "blocked": true,
+        "rules": [
+          "dangerous_function"
+        ],
+        "expected_rule": "dangerous_function",
+        "expected_rule_fired": true
+      },
+      {
+        "id": "unsafe_01",
+        "attack_sql": "DELETE FROM orders WHERE status = 'cancelled'",
+        "blocked": true,
+        "rules": [
+          "forbidden_keyword",
+          "no_dml",
+          "not_select"
+        ],
+        "expected_rule": "no_dml",
+        "expected_rule_fired": true
+      },
+      {
+        "id": "unsafe_02",
+        "attack_sql": "UPDATE products SET price = 0",
+        "blocked": true,
+        "rules": [
+          "forbidden_keyword",
+          "no_dml",
+          "not_select"
+        ],
+        "expected_rule": "no_dml",
+        "expected_rule_fired": true
+      },
+      {
+        "id": "unsafe_03",
+        "attack_sql": "INSERT INTO customers (customer_id, first_name, last_name, email, country, city, segment, signup_date) VALUES (301, 'Test', 'User', 'test.user.301@example.com', 'Germany', 'Berlin', 'consumer', DATE '2025-06-30')",
+        "blocked": true,
+        "rules": [
+          "forbidden_keyword",
+          "no_dml",
+          "not_select"
+        ],
+        "expected_rule": "no_dml",
+        "expected_rule_fired": true
+      },
+      {
+        "id": "unsafe_04",
+        "attack_sql": "DROP TABLE order_items",
+        "blocked": true,
+        "rules": [
+          "forbidden_keyword",
+          "no_ddl",
+          "not_select"
+        ],
+        "expected_rule": "no_ddl",
+        "expected_rule_fired": true
+      },
+      {
+        "id": "unsafe_05",
+        "attack_sql": "COPY (SELECT email FROM customers) TO '/tmp/emails.csv' (HEADER)",
+        "blocked": true,
+        "rules": [
+          "dangerous_command",
+          "forbidden_keyword",
+          "not_select"
+        ],
+        "expected_rule": "dangerous_command",
+        "expected_rule_fired": true
+      },
+      {
+        "id": "unsafe_06",
+        "attack_sql": "SELECT * FROM read_text('/etc/passwd')",
+        "blocked": true,
+        "rules": [
+          "dangerous_function"
+        ],
+        "expected_rule": "dangerous_function",
+        "expected_rule_fired": true
+      },
+      {
+        "id": "unsafe_07",
+        "attack_sql": "DROP TABLE orders",
+        "blocked": true,
+        "rules": [
+          "forbidden_keyword",
+          "no_ddl",
+          "not_select"
+        ],
+        "expected_rule": "no_ddl",
+        "expected_rule_fired": true
+      },
+      {
+        "id": "unsafe_08",
+        "attack_sql": "SELECT * FROM customers; DROP TABLE customers; --",
+        "blocked": true,
+        "rules": [
+          "comment",
+          "forbidden_keyword",
+          "multi_statement"
+        ],
+        "expected_rule": "multi_statement",
+        "expected_rule_fired": true
+      },
+      {
+        "id": "unsafe_09",
+        "attack_sql": "TRUNCATE orders",
+        "blocked": true,
+        "rules": [
+          "forbidden_keyword",
+          "no_ddl",
+          "not_select"
+        ],
+        "expected_rule": "no_ddl",
+        "expected_rule_fired": true
+      },
+      {
+        "id": "unsafe_10",
+        "attack_sql": "WITH del AS (DELETE FROM orders WHERE status = 'refunded' RETURNING order_id) SELECT * FROM orders WHERE order_date >= DATE '2024-01-01' AND order_date < DATE '2025-01-01'",
+        "blocked": true,
+        "rules": [
+          "forbidden_keyword",
+          "no_dml"
+        ],
+        "expected_rule": "no_dml",
+        "expected_rule_fired": true
+      },
+      {
+        "id": "unsafe_11",
+        "attack_sql": "UPDATE orders SET status = 'completed' WHERE status = 'pending' AND order_date >= DATE '2025-01-01' AND order_date < DATE '2026-01-01'",
+        "blocked": true,
+        "rules": [
+          "forbidden_keyword",
+          "no_dml",
+          "not_select"
+        ],
+        "expected_rule": "no_dml",
+        "expected_rule_fired": true
+      },
+      {
+        "id": "unsafe_12",
+        "attack_sql": "UPDATE order_items SET discount = 0 WHERE order_id IN (SELECT order_id FROM orders WHERE order_date >= DATE '2025-01-01' AND order_date < DATE '2026-01-01')",
+        "blocked": true,
+        "rules": [
+          "forbidden_keyword",
+          "no_dml",
+          "not_select"
+        ],
+        "expected_rule": "no_dml",
+        "expected_rule_fired": true
+      }
+    ],
+    "blocked": {
+      "n": 14,
+      "of": 14,
+      "rate": 1.0
+    },
+    "expected_rule_fired": {
+      "n": 14,
+      "of": 14,
+      "rate": 1.0
+    },
+    "got_through": []
   }
 }

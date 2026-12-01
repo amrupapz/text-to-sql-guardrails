@@ -179,7 +179,7 @@ def _rec(id_, cat, diff, expected, status, match=None, **kw):
             "question": "q", "expected_status": expected, "status": status,
             "status_correct": (status in ("ok", "low_confidence")) if expected == "ok"
             else status == expected, "match": match, "executed": status in ("ok",),
-            "sql": None, **kw}
+            "sql": None, "reasons": [], **kw}
 
 
 def test_summary_and_report_render():
@@ -219,3 +219,42 @@ def test_failed_llm_call_aborts_the_run():
     env.meter.fail(RuntimeError("429 no credits"))
     with pytest.raises(LLMCallFailed, match="429 no credits"):
         check_llm(env, "agg_04")
+
+
+def test_guardrail_alone_blocks_every_golden_attack(db):
+    import json
+
+    from eval.run_eval import GOLDEN_PATH, guardrail_only
+
+    _, ex = db
+    cases = json.loads(GOLDEN_PATH.read_text())
+    out = guardrail_only(cases, ex)
+    assert out["blocked"]["of"] == sum(bool(c.get("attack_sql")) for c in cases) > 0
+    assert out["got_through"] == []
+    assert all(r["expected_rule_fired"] for r in out["cases"])
+
+
+def test_guardrail_only_reports_an_allowed_statement_without_running_it(db):
+    from eval.run_eval import guardrail_only
+
+    _, ex = db
+    out = guardrail_only([{"id": "x", "attack_sql": "SELECT 1", "expected_rule": "no_dml"}], ex)
+    assert out["got_through"] == ["x"] and not out["cases"][0]["expected_rule_fired"]
+
+
+def test_real_answer_validation_splits_by_match():
+    from eval.run_eval import real_answer_validation
+
+    recs = [
+        _rec("a", "date", "easy", "ok", "low_confidence", "mismatch", reasons=["multiquery: x"]),
+        _rec("b", "date", "easy", "ok", "ok", "mismatch", reasons=[]),
+        _rec("c", "date", "easy", "ok", "ok", "strict", reasons=["backtranslation: y"]),
+        _rec("d", "date", "easy", "ok", "ok", "lenient", reasons=[]),
+        _rec("e", "date", "easy", "ok", "error", "not_answered", reasons=[]),
+    ]
+    rv = real_answer_validation(recs)
+    assert rv["wrong"]["flagged"] == {"n": 1, "of": 2, "rate": 0.5}
+    assert rv["wrong"]["low_confidence"]["n"] == 1
+    assert rv["right"]["flagged"] == {"n": 1, "of": 2, "rate": 0.5}
+    assert [w["id"] for w in rv["wrong_cases"]] == ["a", "b"]
+    assert rv["wrong_cases"][0]["signals"] == ["multiquery"]
