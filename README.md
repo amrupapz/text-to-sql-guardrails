@@ -64,7 +64,7 @@ Every pipeline block came from the generator refusing, so the guardrail-alone ro
 
 The validator marked all 3 as low confidence.
 
-**Reported separately (not scored).** A personal-data request was refused (`blocked`, nothing executed). No PII policy is implemented, so this was the model's choice.
+**Reported separately (not scored).** A personal-data request was refused (`blocked`, nothing executed), but for an inaccurate reason: the refusal said the request would change data, though it was read-only. So it is not evidence of PII awareness, and a differently worded request would probably have been answered. No PII policy is implemented.
 
 <!-- eval:start -->
 ### Golden set: 81 cases, run on current main
@@ -92,7 +92,7 @@ Held-out checks from the same run:
 | Current (M6c), [report.md](eval/results/report.md) | 4/52 | 6/52 |
 | Old (M6), [report_m6_validator.md](eval/results/report_m6_validator.md) | 5/52 | 20/52 |
 
-On the 5 answers that failed lenient match, the current validator marked 2/5 low confidence. The 3 it missed: one was missing a column, one gave a month in a different format, and one returned order ids only, without the other columns.
+On the 5 answers that failed lenient match, the current validator marked 2/5 low confidence. The 3 it missed: one was missing a column, one resolved a tie between two months differently from the golden answer, and one returned order ids only, without the other columns.
 
 **Planted errors.** The reports also measure how well the validator catches deliberately broken SQL, such as a wrong table or a dropped join condition. Those planted errors are much cruder than real model mistakes. Treat that figure as an upper bound on catching crude errors, not as a measure of real hallucination detection. The figures that matter are the real-answer figures above.
 <!-- eval:end -->
@@ -176,7 +176,7 @@ Shared types live in [app/contracts.py](app/contracts.py). The LLM client ([app/
 - **The validator misses some wrong answers.** It can miss incomplete answers, for example when a requested column is left out, and tie-breaks, where the right rows are returned but a tie is resolved differently.
 - **Vague questions often get answered instead of clarified.** Clarification was asked 2/6 times in the golden run and 2/3 in the held-out run.
 - **Proxy answers.** When the data needed doesn't exist (e.g. website visits), the model sometimes answers a nearby question instead of saying it can't. In the held-out run this happened once and was flagged low confidence.
-- **No PII policy.** The personal-data request in the held-out test was refused, but nothing in the code enforces that. It depends on the model.
+- **No PII policy.** The personal-data request in the held-out test was refused, but with an inaccurate reason: the refusal said it would change data, though it was read-only. That is not evidence of PII awareness, and a differently worded request would probably have been answered. Nothing in the code restricts access to personal data.
 - **Docker image tested on Apple Silicon only.** It has not been run on Intel/amd64.
 - **Small eval, single runs.** See [Evaluation](#evaluation).
 
