@@ -9,9 +9,14 @@ Needs a provider key in .env (``LLM_PROVIDER``, ``OPENAI_API_KEY``/``ANTHROPIC_A
 ``LLM_MODEL``). This makes real, billed API calls: one or two per case.
 
 Execution match: the generated SQL and the golden SQL both go through the M5
-executor (guardrail + read-only DB), and their result rows are compared. Column
-names are ignored (aliases differ); row order matters only when the golden SQL
-has a top-level ORDER BY; numbers are compared after rounding to 4 decimals.
+executor (guardrail + read-only DB), and their result rows are compared. Two scores:
+
+* strict: same rows with the same columns in the same column order.
+* lenient: some subset of the generated columns (in any column order) reproduces
+  the golden rows exactly, so extra columns are allowed.
+
+In both, column names are ignored (aliases differ), row order matters only when
+the golden SQL has a top-level ORDER BY, and numbers are rounded to 4 decimals.
 
 This is a smoke check, not the eval (M9). Do not tune prompts or few-shots to
 make these cases pass: the golden set has to stay a held-out measure.
@@ -19,6 +24,7 @@ make these cases pass: the golden set has to stay a held-out measure.
 from __future__ import annotations
 
 import argparse
+import itertools
 import json
 import sys
 import time
@@ -72,6 +78,40 @@ def results_match(expected: list[list[Any]], got: list[list[Any]], *, ordered: b
     return Counter(map(repr, exp_rows)) == Counter(map(repr, got_rows))
 
 
+MAX_COLUMN_MAPPINGS = 10_000
+
+
+def lenient_match(expected: list[list[Any]], got: list[list[Any]], *, ordered: bool) -> bool:
+    """True if some injective mapping of golden columns onto generated columns makes
+    the generated rows, projected onto those columns, equal the golden rows."""
+    if len(expected) != len(got):
+        return False
+    if not expected:
+        return True
+    exp_rows = [_norm(r) for r in expected]
+    got_rows = [_norm(r) for r in got]
+    n_exp, n_got = len(exp_rows[0]), len(got_rows[0])
+    if n_got < n_exp:
+        return False
+
+    def col(rows: list[tuple], j: int) -> Any:
+        vals = [r[j] for r in rows]
+        return vals if ordered else Counter(map(repr, vals))
+
+    # a golden column can only map to a generated column with the same values
+    candidates = [[k for k in range(n_got) if col(got_rows, k) == col(exp_rows, j)]
+                  for j in range(n_exp)]
+    if any(not c for c in candidates):
+        return False
+    for mapping in itertools.islice(itertools.product(*candidates), MAX_COLUMN_MAPPINGS):
+        if len(set(mapping)) != n_exp:
+            continue
+        projected = [[r[k] for k in mapping] for r in got_rows]
+        if results_match([list(r) for r in exp_rows], projected, ordered=ordered):
+            return True
+    return False
+
+
 # ---------- one case ----------
 def run_case(case: dict, gen: Generator, ex: Executor) -> dict[str, Any]:
     out: dict[str, Any] = {"id": case["id"], "category": case["category"],
@@ -102,10 +142,13 @@ def run_case(case: dict, gen: Generator, ex: Executor) -> dict[str, Any]:
     if ref.result is None:  # golden SQL should always run; flag loudly if not
         return {**out, "outcome": "golden_error", "detail": ref.error}
 
-    match = results_match(ref.result.rows, got.result.rows, ordered=_ordered(case["sql"]))
-    out.update(outcome="match" if match else "mismatch",
+    ordered = _ordered(case["sql"])
+    strict = results_match(ref.result.rows, got.result.rows, ordered=ordered)
+    lenient = strict or lenient_match(ref.result.rows, got.result.rows, ordered=ordered)
+    outcome = "match" if strict else "lenient_match" if lenient else "mismatch"
+    out.update(outcome=outcome,
                expected_rows=ref.result.row_count, got_rows=got.result.row_count)
-    if not match:
+    if not strict:
         out["expected_head"] = [list(_norm(r)) for r in ref.result.rows[:3]]
         out["got_head"] = [list(_norm(r)) for r in got.result.rows[:3]]
     return out
@@ -145,7 +188,7 @@ def main(argv: list[str] | None = None) -> int:
         for case in cases:
             r = run_case(case, gen, ex)
             results.append(r)
-            mark = "PASS" if r["outcome"] == "match" else "FAIL"
+            mark = {"match": "PASS", "lenient_match": "LENI"}.get(r["outcome"], "FAIL")
             print(f"{mark}  {r['id']:<12} {r['outcome']:<14} {case['question']}")
             if args.verbose or r["outcome"] != "match":
                 if r.get("sql"):
@@ -157,14 +200,17 @@ def main(argv: list[str] | None = None) -> int:
                     print(f"      rows:   expected {r['expected_rows']} {r['expected_head']}"
                           f" / got {r['got_rows']} {r['got_head']}")
 
-    print("\nExecution match by category:")
+    def score(rs: list[dict], outcomes: tuple[str, ...]) -> str:
+        n = sum(r["outcome"] in outcomes for r in rs)
+        return f"{n}/{len(rs)} ({n / len(rs):.0%})"
+
+    strict, lenient = ("match",), ("match", "lenient_match")
+    print(f"\nExecution match       {'strict':<14} lenient")
     for cat in args.categories:
         rs = [r for r in results if r["category"] == cat]
         if rs:
-            n = sum(r["outcome"] == "match" for r in rs)
-            print(f"  {cat:<8} {n}/{len(rs)}  ({n / len(rs):.0%})")
-    total = sum(r["outcome"] == "match" for r in results)
-    print(f"  overall  {total}/{len(results)}  ({total / len(results):.0%})")
+            print(f"  {cat:<19} {score(rs, strict):<14} {score(rs, lenient)}")
+    print(f"  {'overall':<19} {score(results, strict):<14} {score(results, lenient)}")
     print("Outcomes: " + ", ".join(f"{k}={v}" for k, v in
                                     sorted(Counter(r["outcome"] for r in results).items())))
 

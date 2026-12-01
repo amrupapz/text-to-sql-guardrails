@@ -229,3 +229,11 @@ def test_lookup_values_threshold(engine):
     assert "products.name" not in s.lookup_values   # more than 10 distinct names
     assert "orders.status" in s.lookup_values
     assert introspect(engine, max_lookup_values=0).lookup_values == {}
+
+
+def test_glossary_defines_purchase_and_order_verbs(schema):
+    g = schema.glossary
+    assert "completed" in g["bought / purchased / sold"]
+    assert "any status" in g["ordered / placed (an order)"]
+    assert "is_active" in g["we sell / currently sell"]
+    assert "-- bought / purchased / sold:" in schema.to_prompt()

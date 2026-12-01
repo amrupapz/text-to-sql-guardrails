@@ -472,13 +472,22 @@ Rules:
 - Never include SQL comments (no -- and no /* */) and no trailing semicolon. Comments are rejected.
 - Use only the tables and columns in the schema below. Do not invent columns or tables.
 - Follow the glossary for business terms (e.g. revenue counts completed orders only).
+  Glossary entries for verbs decide the filters: "bought/purchased/sold" add the
+  completed-status filter, "ordered/placed" add no status filter at all, "we sell"
+  adds the active-product filter. Do not add a status filter the wording does not
+  call for.
 - Use the listed sample values exactly as written when filtering categorical columns.
 - Qualify columns with table aliases when more than one table is involved.
-- Return only the columns the question asks for. For "which/what X" return X's name
-  (a person's first and last name), or its id if X has no name; add an amount or other
-  detail only when the question asks for it. Do not add ids, e-mails or extra columns.
-  Exception: a ranked list ("rank", "top N", "by <measure>") also returns the measure
-  it is ranked by, next to the name.
+- Columns. First check whether the question names the attributes it wants ("the
+  names", "first and last names", "names and prices", "the price of X", "customer id
+  and units"). If it does, return exactly those attributes and nothing else, no id.
+  Otherwise, when the question asks which/what people or things (customers, products,
+  orders, ...), return the id first, then the name (a person's first and last name),
+  so two rows with the same name stay separate rows. Keep that id in SELECT DISTINCT
+  and in GROUP BY; never group or de-duplicate people or things on a name alone. Add
+  amounts or other detail (e-mail, city, price) only when the question asks for them.
+  A ranked list ("rank", "top N", "by <measure>") also returns the measure it is
+  ranked by.
 - Rankings, "top N", "most/least", "highest/lowest": ORDER BY the measure (DESC for
   most/top), LIMIT N when a number is given, and add a second ORDER BY key (name or id)
   so ties come out in a fixed order.

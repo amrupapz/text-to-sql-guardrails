@@ -1,4 +1,4 @@
-"""The M4b development set (eval/dev.json): used for tuning the generator, so it must
+"""The M4b development sets (eval/dev.json, eval/dev2.json): used for tuning the generator, so it must
 stay disjoint from the golden eval set, and its SQL must run."""
 from __future__ import annotations
 
@@ -14,7 +14,9 @@ from app.contracts import GoldenCase, QueryStatus
 from scripts.seed_db import seed
 
 ROOT = Path(__file__).resolve().parents[1]
-DEV = json.loads((ROOT / "eval" / "dev.json").read_text())
+DEV1 = json.loads((ROOT / "eval" / "dev.json").read_text())
+DEV2 = json.loads((ROOT / "eval" / "dev2.json").read_text())
+DEV = DEV1 + DEV2
 GOLDEN = json.loads((ROOT / "eval" / "golden.json").read_text())
 
 
@@ -30,10 +32,19 @@ def con(tmp_path_factory):
     c.close()
 
 
-def test_twenty_valid_cases_with_unique_ids():
-    cases = [GoldenCase(**c) for c in DEV]
+@pytest.mark.parametrize("dev", [DEV1, DEV2], ids=["dev", "dev2"])
+def test_twenty_valid_cases_each(dev):
+    cases = [GoldenCase(**c) for c in dev]
     assert len(cases) == 20
-    assert len({c.id for c in cases}) == 20
+
+
+def test_ids_and_questions_unique_across_dev_sets():
+    assert len({c["id"] for c in DEV}) == len(DEV)
+    assert len({_norm(c["question"]) for c in DEV}) == len(DEV)
+
+
+def test_all_cases_ok_with_sql():
+    cases = [GoldenCase(**c) for c in DEV]
     assert all(c.expected_status == QueryStatus.OK and c.sql for c in cases)
 
 

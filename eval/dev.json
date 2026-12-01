@@ -22,7 +22,7 @@
     "question": "list every keyboard product by name",
     "category": "lookup",
     "difficulty": "medium",
-    "sql": "SELECT name FROM products WHERE name ILIKE '%keyboard%'",
+    "sql": "SELECT product_id, name FROM products WHERE name ILIKE '%keyboard%'",
     "expected_status": "ok",
     "notes": "dev set (M4b tuning); not part of the golden eval"
   },
@@ -139,7 +139,7 @@
     "question": "which category names has customer 17 bought from",
     "category": "join",
     "difficulty": "medium",
-    "sql": "SELECT DISTINCT cat.name FROM orders o JOIN order_items oi ON oi.order_id = o.order_id JOIN products p ON p.product_id = oi.product_id JOIN categories cat ON cat.category_id = p.category_id WHERE o.customer_id = 17",
+    "sql": "SELECT DISTINCT cat.name FROM orders o JOIN order_items oi ON oi.order_id = o.order_id JOIN products p ON p.product_id = oi.product_id JOIN categories cat ON cat.category_id = p.category_id WHERE o.customer_id = 17 AND o.status = 'completed'",
     "expected_status": "ok",
     "notes": "dev set (M4b tuning); not part of the golden eval"
   },
@@ -166,7 +166,7 @@
     "question": "which blenders were ordered in the first quarter of 2025",
     "category": "join",
     "difficulty": "hard",
-    "sql": "SELECT DISTINCT p.name FROM order_items oi JOIN orders o ON o.order_id = oi.order_id JOIN products p ON p.product_id = oi.product_id WHERE p.name ILIKE '%blender%' AND o.order_date >= DATE '2025-01-01' AND o.order_date < DATE '2025-04-01'",
+    "sql": "SELECT DISTINCT p.product_id, p.name FROM order_items oi JOIN orders o ON o.order_id = oi.order_id JOIN products p ON p.product_id = oi.product_id WHERE p.name ILIKE '%blender%' AND o.order_date >= DATE '2025-01-01' AND o.order_date < DATE '2025-04-01'",
     "expected_status": "ok",
     "notes": "dev set (M4b tuning); not part of the golden eval"
   },

@@ -1,0 +1,182 @@
+[
+  {
+    "id": "dev2_lookup_01",
+    "question": "which customers live in Seattle?",
+    "category": "lookup",
+    "difficulty": "easy",
+    "sql": "SELECT customer_id, first_name, last_name FROM customers WHERE city = 'Seattle'",
+    "expected_status": "ok",
+    "notes": "dev set 2 (M4b tuning: id columns + purchase/order glossary); not part of the golden eval"
+  },
+  {
+    "id": "dev2_lookup_02",
+    "question": "show me the small business customers from Canada",
+    "category": "lookup",
+    "difficulty": "easy",
+    "sql": "SELECT customer_id, first_name, last_name FROM customers WHERE segment = 'small_business' AND country = 'Canada'",
+    "expected_status": "ok",
+    "notes": "dev set 2 (M4b tuning: id columns + purchase/order glossary); not part of the golden eval"
+  },
+  {
+    "id": "dev2_lookup_03",
+    "question": "which products cost us more than 500 a unit",
+    "category": "lookup",
+    "difficulty": "medium",
+    "sql": "SELECT product_id, name FROM products WHERE cost > 500",
+    "expected_status": "ok",
+    "notes": "dev set 2 (M4b tuning: id columns + purchase/order glossary); not part of the golden eval"
+  },
+  {
+    "id": "dev2_lookup_04",
+    "question": "how many products do we currently sell",
+    "category": "lookup",
+    "difficulty": "easy",
+    "sql": "SELECT COUNT(*) AS products FROM products WHERE is_active",
+    "expected_status": "ok",
+    "notes": "dev set 2 (M4b tuning: id columns + purchase/order glossary); not part of the golden eval"
+  },
+  {
+    "id": "dev2_lookup_05",
+    "question": "which puzzles do we sell",
+    "category": "lookup",
+    "difficulty": "medium",
+    "sql": "SELECT product_id, name FROM products WHERE name ILIKE '%puzzle%' AND is_active",
+    "expected_status": "ok",
+    "notes": "dev set 2 (M4b tuning: id columns + purchase/order glossary); not part of the golden eval"
+  },
+  {
+    "id": "dev2_lookup_06",
+    "question": "how many orders were placed in april 2024",
+    "category": "lookup",
+    "difficulty": "easy",
+    "sql": "SELECT COUNT(*) AS orders FROM orders WHERE order_date >= DATE '2024-04-01' AND order_date < DATE '2024-05-01'",
+    "expected_status": "ok",
+    "notes": "dev set 2 (M4b tuning: id columns + purchase/order glossary); not part of the golden eval"
+  },
+  {
+    "id": "dev2_lookup_07",
+    "question": "list the refunded orders from june 2025 with their totals",
+    "category": "lookup",
+    "difficulty": "medium",
+    "sql": "SELECT order_id, total_amount FROM orders WHERE status = 'refunded' AND order_date >= DATE '2025-06-01' AND order_date < DATE '2025-07-01'",
+    "expected_status": "ok",
+    "notes": "dev set 2 (M4b tuning: id columns + purchase/order glossary); not part of the golden eval"
+  },
+  {
+    "id": "dev2_lookup_08",
+    "question": "what's the price of the cheapest toaster we sell",
+    "category": "lookup",
+    "difficulty": "medium",
+    "sql": "SELECT MIN(price) AS price FROM products WHERE name ILIKE '%toaster%' AND is_active",
+    "expected_status": "ok",
+    "notes": "dev set 2 (M4b tuning: id columns + purchase/order glossary); not part of the golden eval"
+  },
+  {
+    "id": "dev2_lookup_09",
+    "question": "how many customers signed up in the second half of 2023",
+    "category": "lookup",
+    "difficulty": "medium",
+    "sql": "SELECT COUNT(*) AS customers FROM customers WHERE signup_date >= DATE '2023-07-01' AND signup_date < DATE '2024-01-01'",
+    "expected_status": "ok",
+    "notes": "dev set 2 (M4b tuning: id columns + purchase/order glossary); not part of the golden eval"
+  },
+  {
+    "id": "dev2_lookup_10",
+    "question": "how many different cities do our customers live in",
+    "category": "lookup",
+    "difficulty": "easy",
+    "sql": "SELECT COUNT(DISTINCT city) AS cities FROM customers",
+    "expected_status": "ok",
+    "notes": "dev set 2 (M4b tuning: id columns + purchase/order glossary); not part of the golden eval"
+  },
+  {
+    "id": "dev2_join_01",
+    "question": "which customers bought the Acme Laptop",
+    "category": "join",
+    "difficulty": "medium",
+    "sql": "SELECT DISTINCT c.customer_id, c.first_name, c.last_name FROM customers c JOIN orders o ON o.customer_id = c.customer_id JOIN order_items oi ON oi.order_id = o.order_id JOIN products p ON p.product_id = oi.product_id WHERE p.name = 'Acme Laptop' AND o.status = 'completed'",
+    "expected_status": "ok",
+    "notes": "dev set 2 (M4b tuning: id columns + purchase/order glossary); not part of the golden eval"
+  },
+  {
+    "id": "dev2_join_02",
+    "question": "which customers ordered the Summit Smartphone",
+    "category": "join",
+    "difficulty": "medium",
+    "sql": "SELECT DISTINCT c.customer_id, c.first_name, c.last_name FROM customers c JOIN orders o ON o.customer_id = c.customer_id JOIN order_items oi ON oi.order_id = o.order_id JOIN products p ON p.product_id = oi.product_id WHERE p.name = 'Summit Smartphone'",
+    "expected_status": "ok",
+    "notes": "dev set 2 (M4b tuning: id columns + purchase/order glossary); not part of the golden eval"
+  },
+  {
+    "id": "dev2_join_03",
+    "question": "how many units of the Pioneer Webcam were sold in 2024",
+    "category": "join",
+    "difficulty": "medium",
+    "sql": "SELECT SUM(oi.quantity) AS units FROM order_items oi JOIN orders o ON o.order_id = oi.order_id JOIN products p ON p.product_id = oi.product_id WHERE p.name = 'Pioneer Webcam' AND o.status = 'completed' AND o.order_date >= DATE '2024-01-01' AND o.order_date < DATE '2025-01-01'",
+    "expected_status": "ok",
+    "notes": "dev set 2 (M4b tuning: id columns + purchase/order glossary); not part of the golden eval"
+  },
+  {
+    "id": "dev2_join_04",
+    "question": "how many orders included the Orbit Toaster",
+    "category": "join",
+    "difficulty": "medium",
+    "sql": "SELECT COUNT(DISTINCT oi.order_id) AS orders FROM order_items oi JOIN products p ON p.product_id = oi.product_id WHERE p.name = 'Orbit Toaster'",
+    "expected_status": "ok",
+    "notes": "dev set 2 (M4b tuning: id columns + purchase/order glossary); not part of the golden eval"
+  },
+  {
+    "id": "dev2_join_05",
+    "question": "which customers placed an order in may 2025",
+    "category": "join",
+    "difficulty": "medium",
+    "sql": "SELECT DISTINCT c.customer_id, c.first_name, c.last_name FROM customers c JOIN orders o ON o.customer_id = c.customer_id WHERE o.order_date >= DATE '2025-05-01' AND o.order_date < DATE '2025-06-01'",
+    "expected_status": "ok",
+    "notes": "dev set 2 (M4b tuning: id columns + purchase/order glossary); not part of the golden eval"
+  },
+  {
+    "id": "dev2_join_06",
+    "question": "which customers purchased Sports products through the web channel",
+    "category": "join",
+    "difficulty": "hard",
+    "sql": "SELECT DISTINCT c.customer_id, c.first_name, c.last_name FROM customers c JOIN orders o ON o.customer_id = c.customer_id JOIN order_items oi ON oi.order_id = o.order_id JOIN products p ON p.product_id = oi.product_id JOIN categories cat ON cat.category_id = p.category_id WHERE cat.name = 'Sports' AND o.channel = 'web' AND o.status = 'completed'",
+    "expected_status": "ok",
+    "notes": "dev set 2 (M4b tuning: id columns + purchase/order glossary); not part of the golden eval"
+  },
+  {
+    "id": "dev2_join_07",
+    "question": "total revenue from customers in Berlin",
+    "category": "join",
+    "difficulty": "medium",
+    "sql": "SELECT SUM(o.total_amount) AS revenue FROM orders o JOIN customers c ON c.customer_id = o.customer_id WHERE c.city = 'Berlin' AND o.status = 'completed'",
+    "expected_status": "ok",
+    "notes": "dev set 2 (M4b tuning: id columns + purchase/order glossary); not part of the golden eval"
+  },
+  {
+    "id": "dev2_join_08",
+    "question": "which home & kitchen products do we currently sell",
+    "category": "join",
+    "difficulty": "medium",
+    "sql": "SELECT p.product_id, p.name FROM products p JOIN categories cat ON cat.category_id = p.category_id WHERE cat.name = 'Home & Kitchen' AND p.is_active",
+    "expected_status": "ok",
+    "notes": "dev set 2 (M4b tuning: id columns + purchase/order glossary); not part of the golden eval"
+  },
+  {
+    "id": "dev2_join_09",
+    "question": "which 3 products appear in the most completed orders? include the order count",
+    "category": "join",
+    "difficulty": "hard",
+    "sql": "SELECT p.product_id, p.name, COUNT(DISTINCT o.order_id) AS orders FROM products p JOIN order_items oi ON oi.product_id = p.product_id JOIN orders o ON o.order_id = oi.order_id WHERE o.status = 'completed' GROUP BY p.product_id, p.name ORDER BY orders DESC, p.product_id LIMIT 3",
+    "expected_status": "ok",
+    "notes": "dev set 2 (M4b tuning: id columns + purchase/order glossary); not part of the golden eval"
+  },
+  {
+    "id": "dev2_join_10",
+    "question": "which customers have placed more than 10 orders",
+    "category": "join",
+    "difficulty": "medium",
+    "sql": "SELECT c.customer_id, c.first_name, c.last_name FROM customers c JOIN orders o ON o.customer_id = c.customer_id GROUP BY c.customer_id, c.first_name, c.last_name HAVING COUNT(*) > 10",
+    "expected_status": "ok",
+    "notes": "dev set 2 (M4b tuning: id columns + purchase/order glossary); not part of the golden eval"
+  }
+]

@@ -58,6 +58,9 @@ DEFAULT_GLOSSARY: dict[str, str] = {
     "average order value": "revenue / COUNT(completed orders). Also 'AOV'.",
     "active customer": "A customer with at least one completed order in the period.",
     "refund rate": "COUNT(orders with status = 'refunded') / COUNT(all orders).",
+    "bought / purchased / sold": "Completed orders only (orders.status = 'completed').",
+    "ordered / placed (an order)": "Orders of any status: no status filter.",
+    "we sell / currently sell": "Active products only (products.is_active).",
 }
 
 

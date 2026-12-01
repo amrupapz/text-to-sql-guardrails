@@ -113,6 +113,8 @@ def test_value_match_is_hashable():
 def test_rules_cover_dates_columns_ordering_and_clarification():
     r = SYSTEM_RULES
     assert "Data coverage" in r and "future" in r
-    assert "Return only the columns the question asks for" in r
+    assert "return exactly those attributes" in r
+    assert "return the id first" in r and "never group or de-duplicate" in r
+    assert '"ordered/placed" add no status filter' in r
     assert "ORDER BY the measure" in r and "LIMIT N" in r
     assert "does not settle it" in r and "not a reason to ask" in r
