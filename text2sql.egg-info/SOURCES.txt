@@ -1,0 +1,11 @@
+README.md
+pyproject.toml
+app/__init__.py
+app/contracts.py
+app/llm.py
+tests/test_contracts.py
+text2sql.egg-info/PKG-INFO
+text2sql.egg-info/SOURCES.txt
+text2sql.egg-info/dependency_links.txt
+text2sql.egg-info/requires.txt
+text2sql.egg-info/top_level.txt
