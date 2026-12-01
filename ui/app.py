@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -34,6 +35,8 @@ STATUS_STYLE = {
 SIGNALS = [("syntax", "Syntax"), ("backtranslation", "Back-translation"),
            ("sanity", "Sanity checks"), ("multiquery", "Second query agrees"),
            ("schema_coverage", "Schema coverage")]
+SCORE_COLORS = (("#1e9e4a", 0.8), ("#d99a00", 0.5), ("#d33f3f", float("-inf")))
+_LIMIT_INJECTED = re.compile(r"^LIMIT (\d+) injected$")
 
 
 # ---------------------------------------------------------------------------
@@ -69,9 +72,12 @@ def ask(question: str) -> dict[str, Any]:
                     {"question": question, "session_id": st.session_state.session_id})
 
 
-def run_sql(sql: str, question: str) -> dict[str, Any]:
-    return _request("POST", "/v1/run", {"sql": sql, "question": question,
+def run_sql(sql: str, question: str, edited: bool = False) -> dict[str, Any]:
+    """Run SQL via ``/v1/run``. ``edited`` is True only for SQL the user changed by hand;
+    clarification options and history re-runs go through the same endpoint unedited."""
+    resp = _request("POST", "/v1/run", {"sql": sql, "question": question,
                                         "session_id": st.session_state.session_id})
+    return mark_origin(resp, edited)
 
 
 def send_feedback(body: dict[str, Any]) -> dict[str, Any]:
@@ -100,6 +106,42 @@ def to_dataframe(result: dict[str, Any]) -> pd.DataFrame:
 def signal_rows(conf: dict[str, Any]) -> pd.DataFrame:
     return pd.DataFrame([{"signal": label, "score": float(conf.get(key, 0.0))}
                          for key, label in SIGNALS])
+
+
+def mark_origin(resp: dict[str, Any], edited: bool) -> dict[str, Any]:
+    """``/v1/run`` always labels its SQL "Edited by the user."; keep that only for real edits."""
+    return resp if edited else {**resp, "explanation": None}
+
+
+def score_color(score: float) -> str:
+    """Green at or above 0.8, amber from 0.5 up to 0.8, red below 0.5."""
+    return next(color for color, floor in SCORE_COLORS if score >= floor)
+
+
+def signal_bar_html(label: str, score: float) -> str:
+    pct = min(max(score, 0.0), 1.0) * 100
+    return (
+        '<div style="display:flex;align-items:center;gap:0.75rem;margin:0.15rem 0">'
+        f'<div style="flex:0 0 11rem">{label}</div>'
+        '<div style="flex:1;height:0.6rem;background:rgba(128,128,128,0.2);'
+        'border-radius:0.3rem;overflow:hidden">'
+        f'<div style="width:{pct:.0f}%;height:100%;background:{score_color(score)}"></div>'
+        f'</div><div style="flex:0 0 2.5rem;text-align:right">{score:.2f}</div></div>')
+
+
+def visible_guardrail_warnings(resp: dict[str, Any]) -> list[str]:
+    """Guardrail warnings to show. "LIMIT N injected" only matters when the result hit
+    that limit: the executor never sees more than N rows then, so ``truncated`` stays
+    False and a full N-row result is the only sign that rows were cut off."""
+    result = resp.get("result") or {}
+    out = []
+    for w in (resp.get("guardrail") or {}).get("warnings") or []:
+        m = _LIMIT_INJECTED.match(w)
+        if m and not (result.get("truncated")
+                      or (result.get("row_count") or 0) >= int(m.group(1))):
+            continue
+        out.append(w)
+    return out
 
 
 def can_mark_correct(resp: dict[str, Any]) -> bool:
@@ -186,7 +228,8 @@ def render_sql(resp: dict[str, Any]) -> None:
         st.caption("Edited SQL goes through the same guardrail (read-only, row limit, no "
                    "file access) and validation as generated SQL.")
         if st.button("Re-run", type="primary", disabled=not edited.strip()):
-            _call(run_sql, edited, resp["question"])
+            _call(run_sql, edited, resp["question"],
+                  edited.strip() != (resp.get("sql") or "").strip())
             st.rerun()
 
 
@@ -194,7 +237,7 @@ def render_guardrail(resp: dict[str, Any]) -> None:
     g = resp.get("guardrail") or {}
     for v in g.get("violations") or []:
         st.error(f"Guardrail `{v['rule']}`: {v['detail']}")
-    for w in g.get("warnings") or []:
+    for w in visible_guardrail_warnings(resp):
         st.caption(f"⚠️ {w}")
 
 
@@ -214,9 +257,8 @@ def render_confidence(resp: dict[str, Any]) -> None:
     c1, c2 = st.columns([1, 3])
     c1.metric("Overall", f"{conf['overall']:.0%}")
     c1.progress(min(max(conf["overall"], 0.0), 1.0))
-    c2.dataframe(signal_rows(conf), hide_index=True, width="stretch",
-                 column_config={"signal": "Signal", "score": st.column_config.ProgressColumn(
-                     "Score", min_value=0.0, max_value=1.0, format="%.2f")})
+    c2.markdown("".join(signal_bar_html(row.signal, row.score)
+                        for row in signal_rows(conf).itertuples()), unsafe_allow_html=True)
     for reason in resp.get("reasons") or []:
         st.warning(reason)
     v = resp.get("validation") or {}
@@ -322,4 +364,5 @@ def main() -> None:
     render_history()
 
 
-main()
+if __name__ == "__main__":  # streamlit runs the script as __main__; tests import it
+    main()
