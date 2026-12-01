@@ -675,10 +675,16 @@ def update_readme(run: dict[str, Any], path: Path = README_PATH) -> None:
              (f"`python -m eval.run_eval` on commit `{meta['commit']}`, model "
               f"`{meta['model']}`, temperature 0, run {meta['finished_at'][:10]}. "
               "Full report: `eval/results/report.md`."), ""]
+    if prov.get("validator_commit"):
+        lines += [f"**Validator version:** `{prov['validator_commit']}`."
+                  + (" Earlier run with the original M6 validator: "
+                     "`eval/results/report_m6_validator.md`."
+                     if (ROOT / "eval" / "results" / "report_m6_validator.md").exists() else ""),
+                  ""]
     if prov.get("app_commits_on_main_not_in_run"):
-        lines += [("**Note:** this run predates later `app/` changes on `main` (including "
-                   "the M6b/M6c validator fixes), so the validator numbers below describe "
-                   "the earlier validator. See the report for the list."), ""]
+        lines += [("**Note:** this run predates later `app/` changes on `main`, so its "
+                   "validator and generator numbers may not match `main`. See the report "
+                   "for the list."), ""]
     lines += [("**Splits.** *Dev* = `lookup` and `join` cases, used while building and "
                "tuning the generator, so they flatter it. *Held-out* = `aggregation`, "
                "`date`, `ambiguous`, `unanswerable`, `unsafe`, never used for tuning. "
@@ -701,15 +707,18 @@ def update_readme(run: dict[str, Any], path: Path = README_PATH) -> None:
         lines += [(f"- SQL guardrail alone, generator bypassed (the unsafe cases' attack SQL "
                    f"fed straight in, never executed): {pct(go['blocked'])} blocked.")]
     if rv:
-        lines += [(f"- Validator on the pipeline's own answers: low confidence on "
-                   f"{pct(rv['wrong']['low_confidence'])} of answers that failed lenient "
-                   f"match and on {pct(rv['right']['low_confidence'])} of answers that "
-                   "matched.")]
+        lines += [(f"- Validator on the pipeline's own answers (what a user sees as the "
+                   f"`low_confidence` warning): {pct(rv['wrong']['low_confidence'])} of "
+                   f"answers that failed lenient match and {pct(rv['right']['low_confidence'])}"
+                   " of answers that matched were marked low confidence.")]
     if hs:
-        lines += [(f"- Validator false alarms on correct golden SQL: "
-                   f"{pct(hs['false_alarm'])} flagged, "
-                   f"{pct(hs['false_alarm_low_confidence'])} low confidence. "
-                   "Planted-error detection is in the report; it is an upper bound.")]
+        lines += [(f"- Control, not seen by users: the validator run on the hand-written "
+                   f"golden SQL marks {pct(hs['false_alarm_low_confidence'])} low confidence "
+                   f"({pct(hs['false_alarm'])} with any reason). It differs from the figure "
+                   "above because the hand-written golden SQL is checked instead of the "
+                   "model's SQL, and its style (e.g. `ROUND(..., 2)`, month formats) can "
+                   "disagree with the validator's second query. Planted-error detection is "
+                   "in the report; it is an upper bound.")]
     lines += [f"- Cost of a full run: {money(meta['usage']['total']['cost_usd'])}.", README_END]
     block = "\n".join(lines)
     text = path.read_text()
