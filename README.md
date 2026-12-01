@@ -120,7 +120,7 @@ docker compose up --build
 
 ```bash
 python3 -m venv .venv && source .venv/bin/activate
-pip install -e ".[dev]"
+pip install -e ".[dev,ui]"
 cp .env.example .env
 python -m scripts.seed_db       # writes data/ecommerce.duckdb
 pytest                          # tests use a fake LLM; no API calls
