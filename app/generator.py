@@ -730,6 +730,7 @@ class Generator:
         threshold: float = DEFAULT_THRESHOLD,
         filter_min_tables: int = DEFAULT_FILTER_MIN_TABLES,
         max_retries: int = 1,
+        use_feedback: bool = True,
     ) -> None:
         self.llm = llm
         self.schema = schema
@@ -738,11 +739,15 @@ class Generator:
         self.threshold = threshold
         self.filter_min_tables = filter_min_tables
         self.max_retries = max_retries
+        self.use_feedback = use_feedback
 
     def prompt(self, question: str) -> tuple[str, str]:
         tables = select_tables(question, self.schema, embedder=self.embedder,
                                threshold=self.threshold, filter_min_tables=self.filter_min_tables)
-        shots = select_few_shots(question, self.schema, self.few_shots, tables=tables,
+        from app.feedback import load_feedback_few_shots  # M8: thumbs-up examples
+        pool = (*self.few_shots, *load_feedback_few_shots()) if self.use_feedback \
+            else self.few_shots
+        shots = select_few_shots(question, self.schema, pool, tables=tables,
                                  embedder=self.embedder)
         matches = find_value_matches(question, self.schema, tables=tables)
         return build_prompt(question, self.schema, tables=tables, few_shots=shots,

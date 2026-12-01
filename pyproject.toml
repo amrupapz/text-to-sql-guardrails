@@ -27,7 +27,7 @@ include = ["app*"]
 
 [project.optional-dependencies]
 dev = ["pytest>=8", "ruff>=0.4", "httpx>=0.27"]
-ui = ["streamlit>=1.35"]
+ui = ["streamlit>=1.50"]
 anthropic = ["anthropic>=0.40"]
 
 [tool.pytest.ini_options]

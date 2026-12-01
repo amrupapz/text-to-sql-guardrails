@@ -1,0 +1,1741 @@
+[
+ {
+  "set": "dev",
+  "id": "dev_lookup_01",
+  "question": "How many products are in the catalog?",
+  "sql": "SELECT COUNT(*) AS product_count FROM products",
+  "bad": false,
+  "reasons": [],
+  "bt": null,
+  "bt_score": null,
+  "agree": null,
+  "alt_sql": null,
+  "divergence": "no alternative query was produced"
+ },
+ {
+  "set": "dev",
+  "id": "dev_lookup_02",
+  "question": "how much does the nova blender sell for",
+  "sql": "SELECT price FROM products WHERE name = 'Nova Blender'",
+  "bad": false,
+  "reasons": [
+   "sanity.aggregation_mismatch: question asks for sum but the SQL uses no aggregate"
+  ],
+  "bt": null,
+  "bt_score": null,
+  "agree": null,
+  "alt_sql": null,
+  "divergence": "no alternative query was produced"
+ },
+ {
+  "set": "dev",
+  "id": "dev_lookup_03",
+  "question": "list every keyboard product by name",
+  "sql": "SELECT product_id, name FROM products WHERE name ILIKE '%keyboard%'",
+  "bad": false,
+  "reasons": [],
+  "bt": null,
+  "bt_score": null,
+  "agree": null,
+  "alt_sql": null,
+  "divergence": "no alternative query was produced"
+ },
+ {
+  "set": "dev",
+  "id": "dev_lookup_04",
+  "question": "Give the first and last names of customers living in Munich",
+  "sql": "SELECT first_name, last_name FROM customers WHERE city = 'Munich'",
+  "bad": false,
+  "reasons": [],
+  "bt": null,
+  "bt_score": null,
+  "agree": null,
+  "alt_sql": null,
+  "divergence": "no alternative query was produced"
+ },
+ {
+  "set": "dev",
+  "id": "dev_lookup_05",
+  "question": "how many orders came in through the marketplace",
+  "sql": "SELECT COUNT(*) AS orders FROM orders WHERE channel = 'marketplace'",
+  "bad": false,
+  "reasons": [],
+  "bt": "How many orders were placed through the 'marketplace' channel?",
+  "bt_score": 0.81903625881272,
+  "agree": true,
+  "alt_sql": "SELECT COUNT(*) AS marketplace_orders FROM orders WHERE channel = 'marketplace'",
+  "divergence": null
+ },
+ {
+  "set": "dev",
+  "id": "dev_lookup_06",
+  "question": "names and prices of the 3 most expensive products",
+  "sql": "SELECT name, price FROM products ORDER BY price DESC LIMIT 3",
+  "bad": false,
+  "reasons": [],
+  "bt": "What are the names and prices of the three most expensive products currently listed in the products table?",
+  "bt_score": 0.8408964152537146,
+  "agree": null,
+  "alt_sql": "SELECT name, price FROM products ORDER BY price DESC LIMIT 3",
+  "divergence": "alternative query is identical to the primary one"
+ },
+ {
+  "set": "dev",
+  "id": "dev_lookup_07",
+  "question": "how many customers signed up during 2024",
+  "sql": "SELECT COUNT(*) AS customers FROM customers WHERE signup_date >= DATE '2024-01-01' AND signup_date < DATE '2025-01-01'",
+  "bad": false,
+  "reasons": [
+   "backtranslation: score 0.00 < 0.5 (SQL reads as: 'How many customers signed up between January 1, 2024, and December 31, 2024?')"
+  ],
+  "bt": "How many customers signed up between January 1, 2024, and December 31, 2024?",
+  "bt_score": 0.004243417243193697,
+  "agree": true,
+  "alt_sql": "SELECT COUNT(*) AS customer_count FROM customers WHERE signup_date BETWEEN '2024-01-01' AND '2024-12-31'",
+  "divergence": null
+ },
+ {
+  "set": "dev",
+  "id": "dev_lookup_08",
+  "question": "how many orders were cancelled in march 2025",
+  "sql": "SELECT COUNT(*) AS cancelled_orders FROM orders WHERE status = 'cancelled' AND order_date >= DATE '2025-03-01' AND order_date < DATE '2025-04-01'",
+  "bad": false,
+  "reasons": [
+   "backtranslation: score 0.06 < 0.5 (SQL reads as: 'How many orders were cancelled between March 1, 2025, and March 31, 2025, inclusive?')"
+  ],
+  "bt": "How many orders were cancelled between March 1, 2025, and March 31, 2025, inclusive?",
+  "bt_score": 0.05776927540664173,
+  "agree": true,
+  "alt_sql": "SELECT COUNT(*) AS cancelled_orders_count FROM orders WHERE status = 'cancelled' AND order_date BETWEEN '2025-03-01' AND '2025-03-31'",
+  "divergence": null
+ },
+ {
+  "set": "dev",
+  "id": "dev_lookup_09",
+  "question": "whats the list price of the zenit monitor",
+  "sql": "SELECT price FROM products WHERE name = 'Zenith Monitor'",
+  "bad": false,
+  "reasons": [
+   "multiquery: an independently written query returned different results"
+  ],
+  "bt": "What is the current list price of the product named 'Zenith Monitor' in the products table?",
+  "bt_score": 0.6042750794713536,
+  "agree": false,
+  "alt_sql": "SELECT price FROM products WHERE name = 'Zenit Monitor'",
+  "divergence": "row counts differ: primary 1 row(s) [[175.76]] vs alternative 0 row(s) []"
+ },
+ {
+  "set": "dev",
+  "id": "dev_lookup_10",
+  "question": "how many custmers do we have in india",
+  "sql": "SELECT COUNT(*) AS customers FROM customers WHERE country = 'India'",
+  "bad": false,
+  "reasons": [],
+  "bt": "How many customers are there from India in the customers table?",
+  "bt_score": 0.537284965911771,
+  "agree": true,
+  "alt_sql": "SELECT COUNT(*) FROM customers WHERE country = 'India'",
+  "divergence": null
+ },
+ {
+  "set": "dev",
+  "id": "dev_join_01",
+  "question": "Which Electronics products are discontinued? Just the names.",
+  "sql": "SELECT p.name FROM products p JOIN categories c ON c.category_id = p.category_id WHERE c.name = 'Electronics' AND NOT p.is_active",
+  "bad": false,
+  "reasons": [],
+  "bt": "What are the names of products in the 'Electronics' category that are not currently active?",
+  "bt_score": 0.7121043131712586,
+  "agree": true,
+  "alt_sql": "SELECT p.name FROM products p JOIN categories c ON p.category_id = c.category_id WHERE c.name = 'Electronics' AND p.is_active = FALSE",
+  "divergence": null
+ },
+ {
+  "set": "dev",
+  "id": "dev_join_02",
+  "question": "How many units of the Acme Blender were sold in completed orders?",
+  "sql": "SELECT SUM(oi.quantity) AS units FROM order_items oi JOIN products p ON p.product_id = oi.product_id JOIN orders o ON o.order_id = oi.order_id WHERE p.name = 'Acme Blender' AND o.status = 'completed'",
+  "bad": false,
+  "reasons": [],
+  "bt": "How many units of the product named 'Acme Blender' were sold in completed orders?",
+  "bt_score": 0.9306048591020997,
+  "agree": true,
+  "alt_sql": "WITH completed_orders AS (SELECT order_id FROM orders WHERE status = 'completed'),\nacme_blender_product AS (SELECT product_id FROM products WHERE name = 'Acme Blender')\nSELECT SUM(oi.quantity) AS units_sold\nFROM order_items oi\nWHERE oi.order_id IN (SELECT order_id FROM completed_orders)\nAND oi.product_id IN (SELECT product_id FROM acme_blender_product)",
+  "divergence": null
+ },
+ {
+  "set": "dev",
+  "id": "dev_join_03",
+  "question": "which customer had the most completed orders in 2024? customer id and order count",
+  "sql": "SELECT o.customer_id, COUNT(*) AS completed_orders FROM orders o WHERE o.status = 'completed' AND o.order_date >= DATE '2024-01-01' AND o.order_date < DATE '2025-01-01' GROUP BY o.customer_id ORDER BY completed_orders DESC LIMIT 1",
+  "bad": false,
+  "reasons": [
+   "backtranslation: score 0.00 < 0.5 (SQL reads as: 'Which customer placed the most completed orders between January 1, 2024, and December 31, 2024, and how many completed orders did they place?')"
+  ],
+  "bt": "Which customer placed the most completed orders between January 1, 2024, and December 31, 2024, and how many completed orders did they place?",
+  "bt_score": 0.0044586624134102405,
+  "agree": true,
+  "alt_sql": "WITH completed_orders_2024 AS (\n  SELECT customer_id, COUNT(order_id) AS order_count\n  FROM orders\n  WHERE status = 'completed' AND order_date BETWEEN '2024-01-01' AND '2024-12-31'\n  GROUP BY customer_id\n)\nSELECT customer_id, order_count\nFROM completed_orders_2024\nWHERE order_count = (SELECT MAX(order_count) FROM completed_orders_2024)",
+  "divergence": null
+ },
+ {
+  "set": "dev",
+  "id": "dev_join_04",
+  "question": "Which country brought in the most revenue in 2025, and how much?",
+  "sql": "SELECT c.country, SUM(o.total_amount) AS revenue FROM orders o JOIN customers c ON c.customer_id = o.customer_id WHERE o.status = 'completed' AND o.order_date >= DATE '2025-01-01' AND o.order_date < DATE '2026-01-01' GROUP BY c.country ORDER BY revenue DESC LIMIT 1",
+  "bad": false,
+  "reasons": [
+   "backtranslation: score 0.00 < 0.5 (SQL reads as: 'What is the country with the highest revenue from completed orders placed between January 1, 2025, and December 31, 2025, and what is that revenue amount?')"
+  ],
+  "bt": "What is the country with the highest revenue from completed orders placed between January 1, 2025, and December 31, 2025, and what is that revenue amount?",
+  "bt_score": 0.0039245623399679925,
+  "agree": true,
+  "alt_sql": "WITH country_revenue AS (\n  SELECT c.country, SUM(o.total_amount) AS revenue\n  FROM orders o\n  JOIN customers c ON o.customer_id = c.customer_id\n  WHERE o.status = 'completed' AND o.order_date BETWEEN '2025-01-01' AND '2025-12-31'\n  GROUP BY c.country\n)\nSELECT country, revenue\nFROM country_revenue\nORDER BY revenue DESC\nLIMIT 1",
+  "divergence": null
+ },
+ {
+  "set": "dev",
+  "id": "dev_join_05",
+  "question": "how many orders did customers in toronto place through the mobile app",
+  "sql": "SELECT COUNT(*) AS orders FROM orders o JOIN customers c ON c.customer_id = o.customer_id WHERE c.city = 'Toronto' AND o.channel = 'mobile'",
+  "bad": false,
+  "reasons": [],
+  "bt": "How many orders were placed through the mobile channel by customers located in the city of Toronto?",
+  "bt_score": 0.7936880926086217,
+  "agree": true,
+  "alt_sql": "SELECT COUNT(*) AS order_count\nFROM orders\nWHERE customer_id IN (\n    SELECT customer_id\n    FROM customers\n    WHERE city = 'Toronto'\n) AND channel = 'mobile'",
+  "divergence": null
+ },
+ {
+  "set": "dev",
+  "id": "dev_join_06",
+  "question": "which category names has customer 17 bought from",
+  "sql": "SELECT DISTINCT cat.name FROM orders o JOIN order_items oi ON oi.order_id = o.order_id JOIN products p ON p.product_id = oi.product_id JOIN categories cat ON cat.category_id = p.category_id WHERE o.customer_id = 17 AND o.status = 'completed'",
+  "bad": false,
+  "reasons": [],
+  "bt": "Which distinct product categories have been purchased by the customer with customer_id 17 in completed orders?",
+  "bt_score": 0.6223329772884784,
+  "agree": true,
+  "alt_sql": "WITH completed_orders AS (\n  SELECT DISTINCT o.order_id\n  FROM orders o\n  WHERE o.customer_id = 17 AND o.status = 'completed'\n),\ncustomer_categories AS (\n  SELECT DISTINCT c.name\n  FROM completed_orders co\n  JOIN order_items oi ON co.order_id = oi.order_id\n  JOIN products p ON oi.product_id = p.product_id\n  JOIN categories c ON p.category_id = c.category_id\n)\nSELECT name FROM customer_categories",
+  "divergence": null
+ },
+ {
+  "set": "dev",
+  "id": "dev_join_07",
+  "question": "What product names did Chloe Brown order?",
+  "sql": "SELECT DISTINCT p.name FROM customers c JOIN orders o ON o.customer_id = c.customer_id JOIN order_items oi ON oi.order_id = o.order_id JOIN products p ON p.product_id = oi.product_id WHERE c.first_name = 'Chloe' AND c.last_name = 'Brown'",
+  "bad": false,
+  "reasons": [],
+  "bt": "Which distinct products have been ordered by customers with the first name 'Chloe' and last name 'Brown'?",
+  "bt_score": 0.8034284189446517,
+  "agree": true,
+  "alt_sql": "WITH chloe_orders AS (\n  SELECT o.order_id\n  FROM orders o\n  JOIN customers c ON o.customer_id = c.customer_id\n  WHERE c.first_name = 'Chloe' AND c.last_name = 'Brown'\n)\nSELECT DISTINCT p.name\nFROM order_items oi\nJOIN products p ON oi.product_id = p.product_id\nWHERE oi.order_id IN (SELECT order_id FROM chloe_orders)",
+  "divergence": null
+ },
+ {
+  "set": "dev",
+  "id": "dev_join_08",
+  "question": "rank the parent category groups by gross revenue from completed orders",
+  "sql": "SELECT cat.parent_name, SUM(oi.quantity * oi.unit_price) AS gross_revenue FROM order_items oi JOIN orders o ON o.order_id = oi.order_id JOIN products p ON p.product_id = oi.product_id JOIN categories cat ON cat.category_id = p.category_id WHERE o.status = 'completed' GROUP BY cat.parent_name ORDER BY gross_revenue DESC",
+  "bad": false,
+  "reasons": [],
+  "bt": "What is the gross revenue, calculated as the sum of the quantity times unit price of order items, for each product category parent name from completed orders, grouped by parent name and ordered by gross revenue in descending order?",
+  "bt_score": 0.7942879000362808,
+  "agree": true,
+  "alt_sql": "WITH gross_revenue_per_category AS (\n  SELECT c.parent_name, SUM(oi.quantity * oi.unit_price) AS gross_revenue\n  FROM order_items oi\n  JOIN orders o ON oi.order_id = o.order_id\n  JOIN products p ON oi.product_id = p.product_id\n  JOIN categories c ON p.category_id = c.category_id\n  WHERE o.status = 'completed'\n  GROUP BY c.parent_name\n)\nSELECT parent_name, gross_revenue\nFROM gross_revenue_per_category\nORDER BY gross_revenue DESC",
+  "divergence": null
+ },
+ {
+  "set": "dev",
+  "id": "dev_join_09",
+  "question": "which blenders were ordered in the first quarter of 2025",
+  "sql": "SELECT DISTINCT p.product_id, p.name FROM order_items oi JOIN orders o ON o.order_id = oi.order_id JOIN products p ON p.product_id = oi.product_id WHERE p.name ILIKE '%blender%' AND o.order_date >= DATE '2025-01-01' AND o.order_date < DATE '2025-04-01'",
+  "bad": false,
+  "reasons": [
+   "backtranslation: score 0.02 < 0.5 (SQL reads as: \"Which distinct products with names containing 'blender' were ordered between January 1, 2025, and March 31, 2025?\")"
+  ],
+  "bt": "Which distinct products with names containing 'blender' were ordered between January 1, 2025, and March 31, 2025?",
+  "bt_score": 0.0151026155097522,
+  "agree": null,
+  "alt_sql": "WITH blender_products AS (\n  SELECT product_id\n  FROM products\n  WHERE name LIKE '%Blender%'\n),\nfirst_quarter_orders AS (\n  SELECT order_id\n  FROM orders\n  WHERE order_date BETWEEN '2025-01-01' AND '2025-03-31'\n)\nSELECT DISTINCT p.name\nFROM order_items oi\nJOIN blender_products bp ON oi.product_id = bp.product_id\nJOIN first_quarter_orders fqo ON oi.order_id = fqo.order_id",
+  "divergence": "alternative query failed: blocked by guardrail: scan_estimate: scan estimate failed: Binder Error: Referenced table \"p\" not found! Candidate tables: \"bp\" LINE 1: ... BETWEEN '2025-01-01' AND '2025-03-31') SELECT DISTINCT p.name FROM order_items AS oi JOIN blender_products AS bp... ^^^"
+ },
+ {
+  "set": "dev",
+  "id": "dev_join_10",
+  "question": "Which customer bought the most units of Electronics in completed orders? give customer id and units",
+  "sql": "SELECT o.customer_id, SUM(oi.quantity) AS units FROM orders o JOIN order_items oi ON oi.order_id = o.order_id JOIN products p ON p.product_id = oi.product_id JOIN categories cat ON cat.category_id = p.category_id WHERE cat.name = 'Electronics' AND o.status = 'completed' GROUP BY o.customer_id ORDER BY units DESC LIMIT 1",
+  "bad": false,
+  "reasons": [],
+  "bt": "Which customer purchased the most units of products in the 'Electronics' category from completed orders, and how many units did they purchase?",
+  "bt_score": 0.8712474477877049,
+  "agree": true,
+  "alt_sql": "WITH electronics_orders AS (\n  SELECT oi.order_id, oi.quantity, o.customer_id\n  FROM order_items oi\n  JOIN orders o ON oi.order_id = o.order_id\n  JOIN products p ON oi.product_id = p.product_id\n  JOIN categories c ON p.category_id = c.category_id\n  WHERE o.status = 'completed' AND c.name = 'Electronics'\n),\ncustomer_units AS (\n  SELECT customer_id, SUM(quantity) AS total_units\n  FROM electronics_orders\n  GROUP BY customer_id\n)\nSELECT customer_id, total_units\nFROM customer_units\nORDER BY total_units DESC\nLIMIT 1",
+  "divergence": null
+ },
+ {
+  "set": "dev2",
+  "id": "dev2_lookup_01",
+  "question": "which customers live in Seattle?",
+  "sql": "SELECT customer_id, first_name, last_name FROM customers WHERE city = 'Seattle'",
+  "bad": false,
+  "reasons": [],
+  "bt": "Which customers have their city listed as 'Seattle', including their customer ID, first name, and last name?",
+  "bt_score": 0.668740304976422,
+  "agree": null,
+  "alt_sql": "SELECT customer_id, first_name, last_name FROM customers WHERE city = 'Seattle'",
+  "divergence": "alternative query is identical to the primary one"
+ },
+ {
+  "set": "dev2",
+  "id": "dev2_lookup_02",
+  "question": "show me the small business customers from Canada",
+  "sql": "SELECT customer_id, first_name, last_name FROM customers WHERE segment = 'small_business' AND country = 'Canada'",
+  "bad": false,
+  "reasons": [],
+  "bt": "Which customers are in the 'small_business' segment and located in Canada, including their customer ID, first name, and last name?",
+  "bt_score": 0.7786777655685517,
+  "agree": true,
+  "alt_sql": "SELECT customer_id, first_name, last_name, email, city, signup_date FROM customers WHERE segment = 'small_business' AND country = 'Canada'",
+  "divergence": null
+ },
+ {
+  "set": "dev2",
+  "id": "dev2_lookup_03",
+  "question": "which products cost us more than 500 a unit",
+  "sql": "SELECT product_id, name FROM products WHERE cost > 500",
+  "bad": false,
+  "reasons": [
+   "multiquery: an independently written query returned different results",
+   "schema_coverage: 0.50 of the tables the question refers to are used"
+  ],
+  "bt": "Which products have a unit cost greater than 500?",
+  "bt_score": 0.8944271909999157,
+  "agree": false,
+  "alt_sql": "SELECT name, cost FROM products WHERE cost > 500",
+  "divergence": "results differ: primary [[2.0, 'Acme Laptop'], [6.0, 'Pioneer Smartphone'], [11.0, 'Zenith Webcam']] vs alternative [['Acme Laptop', 725.69], ['Pioneer Smartphone', 885.83], ['Zenith Webcam', 743.37]]"
+ },
+ {
+  "set": "dev2",
+  "id": "dev2_lookup_04",
+  "question": "how many products do we currently sell",
+  "sql": "SELECT COUNT(*) AS products FROM products WHERE is_active",
+  "bad": false,
+  "reasons": [],
+  "bt": "How many products are currently active in the products table?",
+  "bt_score": 0.8091067115702213,
+  "agree": true,
+  "alt_sql": "SELECT COUNT(*) FROM products WHERE is_active = TRUE",
+  "divergence": null
+ },
+ {
+  "set": "dev2",
+  "id": "dev2_lookup_05",
+  "question": "which puzzles do we sell",
+  "sql": "SELECT product_id, name FROM products WHERE name ILIKE '%puzzle%' AND is_active",
+  "bad": false,
+  "reasons": [
+   "multiquery: an independently written query returned different results"
+  ],
+  "bt": "Which active products have names containing the word \"puzzle\"?",
+  "bt_score": 0.537284965911771,
+  "agree": false,
+  "alt_sql": "SELECT p.name\nFROM products p\nJOIN categories c ON p.category_id = c.category_id\nWHERE p.is_active = TRUE AND c.name = 'Toys'",
+  "divergence": "row counts differ: primary 1 row(s) [[56.0, 'Summit Puzzle']] vs alternative 7 row(s) [['Summit Puzzle'], ['Orbit Board Game'], ['Summit Board Game']] \u2026 (7 rows)"
+ },
+ {
+  "set": "dev2",
+  "id": "dev2_lookup_06",
+  "question": "how many orders were placed in april 2024",
+  "sql": "SELECT COUNT(*) AS orders FROM orders WHERE order_date >= DATE '2024-04-01' AND order_date < DATE '2024-05-01'",
+  "bad": false,
+  "reasons": [],
+  "bt": "How many orders were placed in the month of April 2024?",
+  "bt_score": 0.9457416090031758,
+  "agree": true,
+  "alt_sql": "SELECT COUNT(*) AS order_count FROM orders WHERE order_date BETWEEN '2024-04-01' AND '2024-04-30'",
+  "divergence": null
+ },
+ {
+  "set": "dev2",
+  "id": "dev2_lookup_07",
+  "question": "list the refunded orders from june 2025 with their totals",
+  "sql": "SELECT order_id, total_amount FROM orders WHERE status = 'refunded' AND order_date >= DATE '2025-06-01' AND order_date < DATE '2025-07-01'",
+  "bad": false,
+  "reasons": [
+   "backtranslation: score 0.06 < 0.5 (SQL reads as: \"What are the order IDs and total amounts of orders that have a status of 'refunded' and were placed between June 1, 2025, and June 30, 2025, inclusive?\")"
+  ],
+  "bt": "What are the order IDs and total amounts of orders that have a status of 'refunded' and were placed between June 1, 2025, and June 30, 2025, inclusive?",
+  "bt_score": 0.058224472571304156,
+  "agree": true,
+  "alt_sql": "SELECT order_id, total_amount FROM orders WHERE status = 'refunded' AND order_date BETWEEN '2025-06-01' AND '2025-06-30'",
+  "divergence": null
+ },
+ {
+  "set": "dev2",
+  "id": "dev2_lookup_08",
+  "question": "what's the price of the cheapest toaster we sell",
+  "sql": "SELECT MIN(price) AS price FROM products WHERE name ILIKE '%toaster%' AND is_active",
+  "bad": false,
+  "reasons": [
+   "multiquery: an independently written query returned different results"
+  ],
+  "bt": "What is the minimum price of active products whose names contain the word \"toaster\"?",
+  "bt_score": 0.5946035575013605,
+  "agree": false,
+  "alt_sql": "SELECT MIN(p.price) AS cheapest_toaster_price\nFROM products p\nJOIN categories c ON p.category_id = c.category_id\nWHERE c.name = 'Home & Kitchen' AND p.is_active = TRUE AND p.name LIKE '%toaster%'",
+  "divergence": "results differ: primary [[77.59]] vs alternative [[None]]"
+ },
+ {
+  "set": "dev2",
+  "id": "dev2_lookup_09",
+  "question": "how many customers signed up in the second half of 2023",
+  "sql": "SELECT COUNT(*) AS customers FROM customers WHERE signup_date >= DATE '2023-07-01' AND signup_date < DATE '2024-01-01'",
+  "bad": false,
+  "reasons": [
+   "backtranslation: score 0.01 < 0.5 (SQL reads as: 'How many customers signed up between July 1, 2023, and December 31, 2023?')"
+  ],
+  "bt": "How many customers signed up between July 1, 2023, and December 31, 2023?",
+  "bt_score": 0.00798273102150781,
+  "agree": true,
+  "alt_sql": "SELECT COUNT(*) FROM customers WHERE signup_date BETWEEN '2023-07-01' AND '2023-12-31'",
+  "divergence": null
+ },
+ {
+  "set": "dev2",
+  "id": "dev2_lookup_10",
+  "question": "how many different cities do our customers live in",
+  "sql": "SELECT COUNT(DISTINCT city) AS cities FROM customers",
+  "bad": false,
+  "reasons": [],
+  "bt": "How many distinct cities are represented by the customers in the customers table?",
+  "bt_score": 0.7282376575609851,
+  "agree": true,
+  "alt_sql": "SELECT COUNT(DISTINCT city) AS num_cities FROM customers",
+  "divergence": null
+ },
+ {
+  "set": "dev2",
+  "id": "dev2_join_01",
+  "question": "which customers bought the Acme Laptop",
+  "sql": "SELECT DISTINCT c.customer_id, c.first_name, c.last_name FROM customers c JOIN orders o ON o.customer_id = c.customer_id JOIN order_items oi ON oi.order_id = o.order_id JOIN products p ON p.product_id = oi.product_id WHERE p.name = 'Acme Laptop' AND o.status = 'completed'",
+  "bad": false,
+  "reasons": [],
+  "bt": "Which distinct customers, including their first and last names, have completed orders that include the product named 'Acme Laptop'?",
+  "bt_score": 0.6450001140844255,
+  "agree": true,
+  "alt_sql": "WITH completed_orders AS (\n  SELECT o.order_id, o.customer_id\n  FROM orders o\n  JOIN order_items oi ON o.order_id = oi.order_id\n  JOIN products p ON oi.product_id = p.product_id\n  WHERE o.status = 'completed' AND p.name = 'Acme Laptop'\n)\nSELECT DISTINCT c.customer_id, c.first_name, c.last_name\nFROM customers c\nWHERE EXISTS (\n  SELECT 1\n  FROM completed_orders co\n  WHERE co.customer_id = c.customer_id\n)",
+  "divergence": null
+ },
+ {
+  "set": "dev2",
+  "id": "dev2_join_02",
+  "question": "which customers ordered the Summit Smartphone",
+  "sql": "SELECT DISTINCT c.customer_id, c.first_name, c.last_name FROM customers c JOIN orders o ON o.customer_id = c.customer_id JOIN order_items oi ON oi.order_id = o.order_id JOIN products p ON p.product_id = oi.product_id WHERE p.name = 'Summit Smartphone'",
+  "bad": false,
+  "reasons": [
+   "multiquery: an independently written query returned different results"
+  ],
+  "bt": "Which distinct customers, including their first and last names, have placed an order containing the product named 'Summit Smartphone'?",
+  "bt_score": 0.6450001140844255,
+  "agree": false,
+  "alt_sql": "WITH summit_orders AS (\n  SELECT DISTINCT o.customer_id\n  FROM orders o\n  JOIN order_items oi ON o.order_id = oi.order_id\n  JOIN products p ON oi.product_id = p.product_id\n  WHERE p.name = 'Summit Smartphone' AND o.status = 'completed'\n)\nSELECT c.customer_id, c.first_name, c.last_name\nFROM customers c\nWHERE EXISTS (\n  SELECT 1\n  FROM summit_orders so\n  WHERE c.customer_id = so.customer_id\n)",
+  "divergence": "row counts differ: primary 52 row(s) [[8.0, 'Jamie', 'Khan'], [9.0, 'Quinn', 'Tanaka'], [15.0, 'Jordan', 'Brown']] \u2026 (52 rows) vs alternative 33 row(s) [[15.0, 'Jordan', 'Brown'], [27.0, 'Riley', 'Martin'], [28.0, 'Aarav', 'Nguyen']] \u2026 (33 rows)"
+ },
+ {
+  "set": "dev2",
+  "id": "dev2_join_03",
+  "question": "how many units of the Pioneer Webcam were sold in 2024",
+  "sql": "SELECT SUM(oi.quantity) AS units FROM order_items oi JOIN orders o ON o.order_id = oi.order_id JOIN products p ON p.product_id = oi.product_id WHERE p.name = 'Pioneer Webcam' AND o.status = 'completed' AND o.order_date >= DATE '2024-01-01' AND o.order_date < DATE '2025-01-01'",
+  "bad": false,
+  "reasons": [
+   "backtranslation: score 0.00 < 0.5 (SQL reads as: \"How many units of the product named 'Pioneer Webcam' were sold in completed orders between January 1, 2024, and December 31, 2024?\")"
+  ],
+  "bt": "How many units of the product named 'Pioneer Webcam' were sold in completed orders between January 1, 2024, and December 31, 2024?",
+  "bt_score": 0.004408286418141954,
+  "agree": true,
+  "alt_sql": "WITH completed_orders_2024 AS (\n  SELECT o.order_id\n  FROM orders o\n  WHERE o.status = 'completed' AND o.order_date BETWEEN '2024-01-01' AND '2024-12-31'\n),\nproduct_sales AS (\n  SELECT oi.product_id, SUM(oi.quantity) AS total_units_sold\n  FROM order_items oi\n  JOIN completed_orders_2024 co ON oi.order_id = co.order_id\n  GROUP BY oi.product_id\n)\nSELECT ps.total_units_sold\nFROM product_sales ps\nJOIN products p ON ps.product_id = p.product_id\nWHERE p.name = 'Pioneer Webcam'",
+  "divergence": null
+ },
+ {
+  "set": "dev2",
+  "id": "dev2_join_04",
+  "question": "how many orders included the Orbit Toaster",
+  "sql": "SELECT COUNT(DISTINCT oi.order_id) AS orders FROM order_items oi JOIN products p ON p.product_id = oi.product_id WHERE p.name = 'Orbit Toaster'",
+  "bad": false,
+  "reasons": [],
+  "bt": "How many distinct orders include the product named 'Orbit Toaster'?",
+  "bt_score": 0.7529586373193689,
+  "agree": true,
+  "alt_sql": "SELECT COUNT(DISTINCT order_items.order_id) AS order_count\nFROM order_items\nJOIN products ON order_items.product_id = products.product_id\nWHERE products.name = 'Orbit Toaster'",
+  "divergence": null
+ },
+ {
+  "set": "dev2",
+  "id": "dev2_join_05",
+  "question": "which customers placed an order in may 2025",
+  "sql": "SELECT DISTINCT c.customer_id, c.first_name, c.last_name FROM customers c JOIN orders o ON o.customer_id = c.customer_id WHERE o.order_date >= DATE '2025-05-01' AND o.order_date < DATE '2025-06-01'",
+  "bad": false,
+  "reasons": [
+   "backtranslation: score 0.05 < 0.5 (SQL reads as: 'Which distinct customers, including their first and last names, placed any orders between May 1, 2025, and May 31, 2025?')"
+  ],
+  "bt": "Which distinct customers, including their first and last names, placed any orders between May 1, 2025, and May 31, 2025?",
+  "bt_score": 0.054674701481964835,
+  "agree": true,
+  "alt_sql": "SELECT DISTINCT c.customer_id, c.first_name, c.last_name\nFROM customers c\nWHERE EXISTS (\n    SELECT 1\n    FROM orders o\n    WHERE o.customer_id = c.customer_id\n    AND o.order_date BETWEEN '2025-05-01' AND '2025-05-31'\n)",
+  "divergence": null
+ },
+ {
+  "set": "dev2",
+  "id": "dev2_join_06",
+  "question": "which customers purchased Sports products through the web channel",
+  "sql": "SELECT DISTINCT c.customer_id, c.first_name, c.last_name FROM customers c JOIN orders o ON o.customer_id = c.customer_id JOIN order_items oi ON oi.order_id = o.order_id JOIN products p ON p.product_id = oi.product_id JOIN categories cat ON cat.category_id = p.category_id WHERE cat.name = 'Sports' AND o.channel = 'web' AND o.status = 'completed'",
+  "bad": false,
+  "reasons": [],
+  "bt": "Which distinct customers, including their first and last names, have completed orders placed through the web channel that include products from the 'Sports' category?",
+  "bt_score": 0.7529586373193689,
+  "agree": true,
+  "alt_sql": "WITH sports_products AS (\n  SELECT p.product_id\n  FROM products p\n  JOIN categories c ON p.category_id = c.category_id\n  WHERE c.name = 'Sports'\n),\nweb_orders AS (\n  SELECT o.order_id, o.customer_id\n  FROM orders o\n  WHERE o.channel = 'web' AND o.status = 'completed'\n),\nsports_web_orders AS (\n  SELECT DISTINCT wo.customer_id\n  FROM web_orders wo\n  JOIN order_items oi ON wo.order_id = oi.order_id\n  WHERE oi.product_id IN (SELECT product_id FROM sports_products)\n)\nSELECT c.customer_id, c.first_name, c.last_name, c.email\nFROM customers c\nWHERE c.customer_id IN (SELECT customer_id FROM sports_web_orders)",
+  "divergence": null
+ },
+ {
+  "set": "dev2",
+  "id": "dev2_join_07",
+  "question": "total revenue from customers in Berlin",
+  "sql": "SELECT SUM(o.total_amount) AS revenue FROM orders o JOIN customers c ON c.customer_id = o.customer_id WHERE c.city = 'Berlin' AND o.status = 'completed'",
+  "bad": false,
+  "reasons": [],
+  "bt": "What is the total revenue from completed orders placed by customers located in the city of Berlin?",
+  "bt_score": 0.816496580927726,
+  "agree": true,
+  "alt_sql": "SELECT SUM(o.total_amount) AS total_revenue\nFROM orders o\nJOIN customers c ON o.customer_id = c.customer_id\nWHERE o.status = 'completed' AND c.city = 'Berlin'",
+  "divergence": null
+ },
+ {
+  "set": "dev2",
+  "id": "dev2_join_08",
+  "question": "which home & kitchen products do we currently sell",
+  "sql": "SELECT p.product_id, p.name FROM products p JOIN categories cat ON cat.category_id = p.category_id WHERE cat.name = 'Home & Kitchen' AND p.is_active",
+  "bad": false,
+  "reasons": [],
+  "bt": "What are the product IDs and names of currently active products in the 'Home & Kitchen' category?",
+  "bt_score": 0.8210967436686386,
+  "agree": true,
+  "alt_sql": "SELECT p.name\nFROM products p\nJOIN categories c ON p.category_id = c.category_id\nWHERE c.parent_name = 'Home' AND p.is_active = TRUE",
+  "divergence": null
+ },
+ {
+  "set": "dev2",
+  "id": "dev2_join_09",
+  "question": "which 3 products appear in the most completed orders? include the order count",
+  "sql": "SELECT p.product_id, p.name, COUNT(DISTINCT o.order_id) AS orders FROM products p JOIN order_items oi ON oi.product_id = p.product_id JOIN orders o ON o.order_id = oi.order_id WHERE o.status = 'completed' GROUP BY p.product_id, p.name ORDER BY orders DESC, p.product_id LIMIT 3",
+  "bad": false,
+  "reasons": [],
+  "bt": "What are the top three products by the number of distinct completed orders they appear in, including the product ID and name, ordered by the number of orders in descending order and then by product ID?",
+  "bt_score": 0.7487402156832422,
+  "agree": true,
+  "alt_sql": "WITH CompletedOrders AS (\n  SELECT order_id\n  FROM orders\n  WHERE status = 'completed'\n),\nProductOrderCounts AS (\n  SELECT oi.product_id, COUNT(DISTINCT oi.order_id) AS order_count\n  FROM order_items oi\n  JOIN CompletedOrders co ON oi.order_id = co.order_id\n  GROUP BY oi.product_id\n)\nSELECT p.name, poc.order_count\nFROM ProductOrderCounts poc\nJOIN products p ON poc.product_id = p.product_id\nORDER BY poc.order_count DESC\nLIMIT 3",
+  "divergence": null
+ },
+ {
+  "set": "dev2",
+  "id": "dev2_join_10",
+  "question": "which customers have placed more than 10 orders",
+  "sql": "SELECT c.customer_id, c.first_name, c.last_name FROM customers c JOIN orders o ON o.customer_id = c.customer_id GROUP BY c.customer_id, c.first_name, c.last_name HAVING COUNT(*) > 10",
+  "bad": false,
+  "reasons": [],
+  "bt": "Which customers have placed more than 10 orders, regardless of the order status?",
+  "bt_score": 0.9211558703193814,
+  "agree": true,
+  "alt_sql": "SELECT c.customer_id, c.first_name, c.last_name, COUNT(o.order_id) AS order_count\nFROM customers c\nJOIN orders o ON c.customer_id = o.customer_id\nGROUP BY c.customer_id, c.first_name, c.last_name\nHAVING COUNT(o.order_id) > 10",
+  "divergence": null
+ },
+ {
+  "set": "dev3",
+  "id": "dev3_lookup_01",
+  "question": "which customers live in Austin",
+  "sql": "SELECT customer_id, first_name, last_name FROM customers WHERE city = 'Austin' ORDER BY customer_id",
+  "bad": false,
+  "reasons": [],
+  "bt": "What are the customer IDs, first names, and last names of all customers who are located in the city of Austin, ordered by customer ID?",
+  "bt_score": 0.7098962112020106,
+  "agree": true,
+  "alt_sql": "SELECT customer_id, first_name, last_name, email FROM customers WHERE city = 'Austin'",
+  "divergence": null
+ },
+ {
+  "set": "dev3",
+  "id": "dev3_lookup_02",
+  "question": "list the cancelled orders from january 2025",
+  "sql": "SELECT order_id FROM orders WHERE status = 'cancelled' AND order_date >= DATE '2025-01-01' AND order_date < DATE '2025-02-01' ORDER BY order_id",
+  "bad": false,
+  "reasons": [
+   "backtranslation: score 0.06 < 0.5 (SQL reads as: 'What are the order IDs of orders that were cancelled and placed between January 1, 2025, and January 31, 2025, ordered by order ID?')"
+  ],
+  "bt": "What are the order IDs of orders that were cancelled and placed between January 1, 2025, and January 31, 2025, ordered by order ID?",
+  "bt_score": 0.0577049800645107,
+  "agree": true,
+  "alt_sql": "SELECT order_id, customer_id, order_date, channel, total_amount FROM orders WHERE status = 'cancelled' AND order_date BETWEEN '2025-01-01' AND '2025-01-31'",
+  "divergence": null
+ },
+ {
+  "set": "dev3",
+  "id": "dev3_lookup_03",
+  "question": "which cities do our Indian customers live in",
+  "sql": "SELECT DISTINCT city FROM customers WHERE country = 'India' ORDER BY city",
+  "bad": false,
+  "reasons": [],
+  "bt": "What are the distinct cities in India where customers are located, ordered alphabetically by city name?",
+  "bt_score": 0.5773502691896257,
+  "agree": true,
+  "alt_sql": "SELECT DISTINCT city FROM customers WHERE country = 'India'",
+  "divergence": null
+ },
+ {
+  "set": "dev3",
+  "id": "dev3_lookup_04",
+  "question": "list the parent category groups",
+  "sql": "SELECT DISTINCT parent_name FROM categories ORDER BY parent_name",
+  "bad": false,
+  "reasons": [
+   "backtranslation: score 0.47 < 0.5 (SQL reads as: 'What are the distinct parent names from the categories table, ordered alphabetically?')"
+  ],
+  "bt": "What are the distinct parent names from the categories table, ordered alphabetically?",
+  "bt_score": 0.4671379777282001,
+  "agree": true,
+  "alt_sql": "SELECT DISTINCT parent_name FROM categories",
+  "divergence": null
+ },
+ {
+  "set": "dev3",
+  "id": "dev3_lookup_05",
+  "question": "which customers signed up in march 2024",
+  "sql": "SELECT customer_id, first_name, last_name FROM customers WHERE signup_date >= DATE '2024-03-01' AND signup_date < DATE '2024-04-01' ORDER BY customer_id",
+  "bad": false,
+  "reasons": [],
+  "bt": "What are the customer IDs, first names, and last names of customers who signed up in March 2024, ordered by customer ID?",
+  "bt_score": 0.8091067115702213,
+  "agree": true,
+  "alt_sql": "SELECT customer_id, first_name, last_name, email, country, city, segment, signup_date FROM customers WHERE signup_date BETWEEN '2024-03-01' AND '2024-03-31'",
+  "divergence": null
+ },
+ {
+  "set": "dev3",
+  "id": "dev3_join_01",
+  "question": "which Toys products do we currently sell",
+  "sql": "SELECT p.product_id, p.name FROM products p JOIN categories cat ON cat.category_id = p.category_id WHERE cat.name = 'Toys' AND p.is_active ORDER BY p.product_id",
+  "bad": false,
+  "reasons": [],
+  "bt": "What are the product IDs and names of currently active products in the 'Toys' category, ordered by product ID?",
+  "bt_score": 0.7786777655685517,
+  "agree": true,
+  "alt_sql": "SELECT p.name\nFROM products p\nJOIN categories c ON p.category_id = c.category_id\nWHERE c.name = 'Toys' AND p.is_active = TRUE",
+  "divergence": null
+ },
+ {
+  "set": "dev3",
+  "id": "dev3_join_02",
+  "question": "which customers bought something through the marketplace in june 2025",
+  "sql": "SELECT DISTINCT c.customer_id, c.first_name, c.last_name FROM customers c JOIN orders o ON o.customer_id = c.customer_id WHERE o.channel = 'marketplace' AND o.status = 'completed' AND o.order_date >= DATE '2025-06-01' AND o.order_date < DATE '2025-07-01' ORDER BY c.customer_id",
+  "bad": false,
+  "reasons": [
+   "backtranslation: score 0.05 < 0.5 (SQL reads as: \"Which distinct customers, including their first and last names, have completed orders placed through the 'marketplace' channel between June 1, 2025, and June 30, 2025, ordered by customer ID?\")"
+  ],
+  "bt": "Which distinct customers, including their first and last names, have completed orders placed through the 'marketplace' channel between June 1, 2025, and June 30, 2025, ordered by customer ID?",
+  "bt_score": 0.05345224838248487,
+  "agree": true,
+  "alt_sql": "SELECT DISTINCT c.customer_id, c.first_name, c.last_name\nFROM customers c\nWHERE EXISTS (\n    SELECT 1\n    FROM orders o\n    WHERE o.customer_id = c.customer_id\n    AND o.status = 'completed'\n    AND o.channel = 'marketplace'\n    AND o.order_date BETWEEN '2025-06-01' AND '2025-06-30'\n)",
+  "divergence": null
+ },
+ {
+  "set": "dev3",
+  "id": "dev3_join_03",
+  "question": "which products did customer 88 order",
+  "sql": "SELECT DISTINCT p.product_id, p.name FROM orders o JOIN order_items oi ON oi.order_id = o.order_id JOIN products p ON p.product_id = oi.product_id WHERE o.customer_id = 88 ORDER BY p.product_id",
+  "bad": false,
+  "reasons": [],
+  "bt": "Which distinct products, identified by their product IDs and names, have been ordered by the customer with customer_id 88, based on any order status, sorted by product ID?",
+  "bt_score": 0.8207163420174862,
+  "agree": true,
+  "alt_sql": "SELECT DISTINCT p.name\nFROM products p\nWHERE EXISTS (\n    SELECT 1\n    FROM orders o\n    JOIN order_items oi ON o.order_id = oi.order_id\n    WHERE o.customer_id = 88 AND oi.product_id = p.product_id\n)",
+  "divergence": null
+ },
+ {
+  "set": "dev3",
+  "id": "dev3_join_04",
+  "question": "which countries have customers who purchased Books",
+  "sql": "SELECT DISTINCT c.country FROM orders o JOIN order_items oi ON oi.order_id = o.order_id JOIN products p ON p.product_id = oi.product_id JOIN categories cat ON cat.category_id = p.category_id JOIN customers c ON c.customer_id = o.customer_id WHERE cat.name = 'Books' AND o.status = 'completed' ORDER BY c.country",
+  "bad": false,
+  "reasons": [],
+  "bt": "Which distinct countries have customers who completed orders containing products in the 'Books' category?",
+  "bt_score": 0.7071067811865476,
+  "agree": true,
+  "alt_sql": "SELECT DISTINCT c.country\nFROM customers c\nWHERE EXISTS (\n    SELECT 1\n    FROM orders o\n    JOIN order_items oi ON o.order_id = oi.order_id\n    JOIN products p ON oi.product_id = p.product_id\n    JOIN categories cat ON p.category_id = cat.category_id\n    WHERE o.customer_id = c.customer_id\n    AND o.status = 'completed'\n    AND cat.name = 'Books'\n)",
+  "divergence": null
+ },
+ {
+  "set": "dev3",
+  "id": "dev3_join_05",
+  "question": "list the orders customer 233 placed in 2024 with their dates",
+  "sql": "SELECT order_id, order_date FROM orders WHERE customer_id = 233 AND order_date >= DATE '2024-01-01' AND order_date < DATE '2025-01-01' ORDER BY order_id",
+  "bad": false,
+  "reasons": [
+   "backtranslation: score 0.00 < 0.5 (SQL reads as: 'What are the order IDs and order dates for all orders placed by the customer with customer_id 233 between January 1, 2024, and December 31, 2024, ordered by order ID?')"
+  ],
+  "bt": "What are the order IDs and order dates for all orders placed by the customer with customer_id 233 between January 1, 2024, and December 31, 2024, ordered by order ID?",
+  "bt_score": 0.004664032210875686,
+  "agree": true,
+  "alt_sql": "SELECT order_id, order_date FROM orders WHERE customer_id = 233 AND order_date BETWEEN '2024-01-01' AND '2024-12-31'",
+  "divergence": null
+ },
+ {
+  "set": "dev3",
+  "id": "dev3_lookup_06",
+  "question": "do we have any customers in Mumbai",
+  "sql": "SELECT EXISTS (SELECT 1 FROM customers WHERE city = 'Mumbai') AS answer",
+  "bad": false,
+  "reasons": [],
+  "bt": "Is there at least one customer in the customers table whose city is 'Mumbai'?",
+  "bt_score": 0.8408964152537145,
+  "agree": true,
+  "alt_sql": "SELECT EXISTS (SELECT 1 FROM customers WHERE city = 'Mumbai') AS has_customers_in_mumbai",
+  "divergence": null
+ },
+ {
+  "set": "dev3",
+  "id": "dev3_lookup_07",
+  "question": "do we have customers in France",
+  "sql": "SELECT EXISTS (SELECT 1 FROM customers WHERE country = 'France') AS answer",
+  "bad": false,
+  "reasons": [],
+  "bt": "Is there at least one customer from France in the customers table?",
+  "bt_score": 0.8660254037844386,
+  "agree": true,
+  "alt_sql": "SELECT COUNT(*) > 0 AS has_customers_in_france FROM customers WHERE country = 'France'",
+  "divergence": null
+ },
+ {
+  "set": "dev3",
+  "id": "dev3_lookup_08",
+  "question": "is there any product priced over 2000",
+  "sql": "SELECT EXISTS (SELECT 1 FROM products WHERE price > 2000) AS answer",
+  "bad": false,
+  "reasons": [
+   "sanity.date_filter_missing: question asks for 2000-01-01 to 2000-12-31 but the SQL has no date filter"
+  ],
+  "bt": "Is there at least one product in the products table with a price greater than 2000?",
+  "bt_score": 0.6887246539984299,
+  "agree": true,
+  "alt_sql": "SELECT EXISTS (SELECT 1 FROM products WHERE price > 2000) AS product_over_2000",
+  "divergence": null
+ },
+ {
+  "set": "dev3",
+  "id": "dev3_lookup_09",
+  "question": "is there an order with a total above 5000",
+  "sql": "SELECT EXISTS (SELECT 1 FROM orders WHERE total_amount > 5000) AS answer",
+  "bad": false,
+  "reasons": [],
+  "bt": "Is there at least one order in the orders table with a total_amount greater than 5000?",
+  "bt_score": 0.7765453555044466,
+  "agree": true,
+  "alt_sql": "SELECT EXISTS (SELECT 1 FROM orders WHERE total_amount > 5000) AS order_above_5000_exists",
+  "divergence": null
+ },
+ {
+  "set": "dev3",
+  "id": "dev3_lookup_10",
+  "question": "has customer 32 ever placed an order",
+  "sql": "SELECT EXISTS (SELECT 1 FROM orders WHERE customer_id = 32) AS answer",
+  "bad": false,
+  "reasons": [],
+  "bt": "Is there at least one order placed by the customer with customer_id 32?",
+  "bt_score": 0.8408964152537145,
+  "agree": true,
+  "alt_sql": "SELECT EXISTS (SELECT 1 FROM orders WHERE customer_id = 32) AS has_placed_order",
+  "divergence": null
+ },
+ {
+  "set": "dev3",
+  "id": "dev3_join_06",
+  "question": "did any customer buy the Orbit Toaster in 2025",
+  "sql": "SELECT EXISTS (SELECT 1 FROM orders o JOIN order_items oi ON oi.order_id = o.order_id JOIN products p ON p.product_id = oi.product_id WHERE p.name = 'Orbit Toaster' AND o.status = 'completed' AND o.order_date >= DATE '2025-01-01' AND o.order_date < DATE '2026-01-01') AS answer",
+  "bad": false,
+  "reasons": [
+   "backtranslation: score 0.00 < 0.5 (SQL reads as: \"Is there at least one completed order for the product named 'Orbit Toaster' with an order date in the year 2025?\")"
+  ],
+  "bt": "Is there at least one completed order for the product named 'Orbit Toaster' with an order date in the year 2025?",
+  "bt_score": 0.0,
+  "agree": true,
+  "alt_sql": "SELECT EXISTS (SELECT 1 FROM orders o JOIN order_items oi ON o.order_id = oi.order_id JOIN products p ON oi.product_id = p.product_id WHERE o.status = 'completed' AND o.order_date BETWEEN '2025-01-01' AND '2025-12-31' AND p.name = 'Orbit Toaster') AS customer_bought_orbit_toaster_in_2025",
+  "divergence": null
+ },
+ {
+  "set": "dev3",
+  "id": "dev3_join_07",
+  "question": "did anyone order a discontinued product in 2025",
+  "sql": "SELECT EXISTS (SELECT 1 FROM orders o JOIN order_items oi ON oi.order_id = o.order_id JOIN products p ON p.product_id = oi.product_id WHERE NOT p.is_active AND o.order_date >= DATE '2025-01-01' AND o.order_date < DATE '2026-01-01') AS answer",
+  "bad": false,
+  "reasons": [],
+  "bt": "Are there any orders placed in the year 2025 that include products which are not currently active?",
+  "bt_score": 0.668740304976422,
+  "agree": true,
+  "alt_sql": "SELECT EXISTS (SELECT 1 FROM orders o JOIN order_items oi ON o.order_id = oi.order_id JOIN products p ON oi.product_id = p.product_id WHERE o.order_date BETWEEN '2025-01-01' AND '2025-12-31' AND p.is_active = FALSE) AS discontinued_product_ordered_in_2025",
+  "divergence": null
+ },
+ {
+  "set": "dev3",
+  "id": "dev3_join_08",
+  "question": "do we sell any air fryers",
+  "sql": "SELECT EXISTS (SELECT 1 FROM products WHERE name ILIKE '%air fryer%' AND is_active) AS answer",
+  "bad": false,
+  "reasons": [],
+  "bt": "Is there at least one active product with a name containing 'air fryer'?",
+  "bt_score": 0.6389431042462724,
+  "agree": true,
+  "alt_sql": "SELECT EXISTS (SELECT 1 FROM products WHERE name LIKE '%Air Fryer%' AND is_active = TRUE) AS sells_air_fryer",
+  "divergence": null
+ },
+ {
+  "set": "dev3",
+  "id": "dev3_join_09",
+  "question": "how many cancelled orders came through the web channel",
+  "sql": "SELECT COUNT(*) AS orders FROM orders WHERE status = 'cancelled' AND channel = 'web'",
+  "bad": false,
+  "reasons": [],
+  "bt": "How many orders have the status 'cancelled' and were placed through the 'web' channel?",
+  "bt_score": 0.878360261971396,
+  "agree": true,
+  "alt_sql": "SELECT COUNT(*) AS cancelled_web_orders\nFROM orders\nWHERE status = 'cancelled' AND channel = 'web'",
+  "divergence": null
+ },
+ {
+  "set": "dev3",
+  "id": "dev3_join_10",
+  "question": "top 2 cities by number of customers",
+  "sql": "SELECT city, COUNT(*) AS customers FROM customers GROUP BY city ORDER BY customers DESC, city LIMIT 2",
+  "bad": false,
+  "reasons": [],
+  "bt": "What are the top two cities with the highest number of registered customers, and how many customers are there in each of these cities, ordered by the number of customers in descending order and then alphabetically by city name?",
+  "bt_score": 0.8297773030513044,
+  "agree": true,
+  "alt_sql": "WITH customer_counts AS (\n  SELECT city, COUNT(*) AS num_customers\n  FROM customers\n  GROUP BY city\n)\nSELECT city, num_customers\nFROM customer_counts\nORDER BY num_customers DESC\nLIMIT 2",
+  "divergence": null
+ },
+ {
+  "set": "dev4",
+  "id": "dev4_join_01",
+  "question": "which Books products cost more than 30",
+  "sql": "SELECT p.product_id, p.name FROM products p JOIN categories cat ON cat.category_id = p.category_id WHERE cat.name = 'Books' AND p.price > 30 ORDER BY p.product_id",
+  "bad": false,
+  "reasons": [
+   "multiquery: an independently written query returned different results"
+  ],
+  "bt": "Which products in the 'Books' category have a price greater than 30, listing their product IDs and names, ordered by product ID?",
+  "bt_score": 0.7162326270441587,
+  "agree": false,
+  "alt_sql": "SELECT p.name, p.cost FROM products p JOIN categories c ON p.category_id = c.category_id WHERE c.name = 'Books' AND p.cost > 30",
+  "divergence": "row counts differ: primary 7 row(s) [[23.0, 'Summit Novel'], [24.0, 'Pioneer Novel'], [25.0, 'Nova Cookbook']] \u2026 (7 rows) vs alternative 1 row(s) [['Orbit Comic', 41.05]]"
+ },
+ {
+  "set": "dev4",
+  "id": "dev4_join_02",
+  "question": "list the Sports products with their category group",
+  "sql": "SELECT p.product_id, p.name, cat.parent_name FROM products p JOIN categories cat ON cat.category_id = p.category_id WHERE cat.name = 'Sports' ORDER BY p.product_id",
+  "bad": false,
+  "reasons": [],
+  "bt": "What are the product IDs and names of products in the 'Sports' category, along with their parent category names, ordered by product ID?",
+  "bt_score": 0.7909129169328469,
+  "agree": true,
+  "alt_sql": "SELECT p.name, c.parent_name FROM products p JOIN categories c ON p.category_id = c.category_id WHERE c.name = 'Sports'",
+  "divergence": null
+ },
+ {
+  "set": "dev4",
+  "id": "dev4_join_03",
+  "question": "which Clothing items have been discontinued",
+  "sql": "SELECT p.product_id, p.name FROM products p JOIN categories cat ON cat.category_id = p.category_id WHERE cat.name = 'Clothing' AND NOT p.is_active ORDER BY p.product_id",
+  "bad": false,
+  "reasons": [
+   "backtranslation: score 0.38 < 0.5 (SQL reads as: \"What are the product IDs and names of all inactive products in the 'Clothing' category, ordered by product ID?\")"
+  ],
+  "bt": "What are the product IDs and names of all inactive products in the 'Clothing' category, ordered by product ID?",
+  "bt_score": 0.3799178428257963,
+  "agree": true,
+  "alt_sql": "SELECT p.name\nFROM products p\nJOIN categories c ON p.category_id = c.category_id\nWHERE c.name = 'Clothing' AND p.is_active = FALSE",
+  "divergence": null
+ },
+ {
+  "set": "dev4",
+  "id": "dev4_join_04",
+  "question": "how many products are in each category",
+  "sql": "SELECT cat.name, COUNT(*) AS products FROM products p JOIN categories cat ON cat.category_id = p.category_id GROUP BY cat.category_id, cat.name",
+  "bad": false,
+  "reasons": [],
+  "bt": "How many products are there in each category, grouped by the category name, from the products and categories tables?",
+  "bt_score": 0.9036020036098448,
+  "agree": true,
+  "alt_sql": "WITH category_counts AS (SELECT category_id, COUNT(product_id) AS product_count FROM products GROUP BY category_id) SELECT c.name, cc.product_count FROM categories c JOIN category_counts cc ON c.category_id = cc.category_id",
+  "divergence": null
+ },
+ {
+  "set": "dev4",
+  "id": "dev4_join_05",
+  "question": "which customers in Chicago have placed orders",
+  "sql": "SELECT DISTINCT c.customer_id, c.first_name, c.last_name FROM customers c JOIN orders o ON o.customer_id = c.customer_id WHERE c.city = 'Chicago' ORDER BY c.customer_id",
+  "bad": false,
+  "reasons": [],
+  "bt": "Which distinct customers, including their first and last names, from the city of Chicago have placed any orders, ordered by customer ID?",
+  "bt_score": 0.8034284189446517,
+  "agree": true,
+  "alt_sql": "SELECT DISTINCT c.customer_id, c.first_name, c.last_name\nFROM customers c\nWHERE c.city = 'Chicago' AND EXISTS (\n    SELECT 1\n    FROM orders o\n    WHERE o.customer_id = c.customer_id\n)",
+  "divergence": null
+ },
+ {
+  "set": "dev4",
+  "id": "dev4_join_06",
+  "question": "what's the average order total for each customer segment",
+  "sql": "SELECT c.segment, AVG(o.total_amount) AS avg_total FROM orders o JOIN customers c ON c.customer_id = o.customer_id GROUP BY c.segment",
+  "bad": false,
+  "reasons": [
+   "multiquery: an independently written query returned different results"
+  ],
+  "bt": "What is the average total amount of orders for each customer segment, considering all orders regardless of their status?",
+  "bt_score": 0.8801117367933934,
+  "agree": false,
+  "alt_sql": "WITH completed_orders AS (\n  SELECT o.customer_id, o.total_amount\n  FROM orders o\n  WHERE o.status = 'completed'\n),\ncustomer_segments AS (\n  SELECT c.customer_id, c.segment\n  FROM customers c\n)\nSELECT cs.segment, AVG(co.total_amount) AS average_order_total\nFROM completed_orders co\nJOIN customer_segments cs ON co.customer_id = cs.customer_id\nGROUP BY cs.segment",
+  "divergence": "results differ: primary [['consumer', 484.563124], ['corporate', 466.167126], ['small_business', 491.741873]] vs alternative [['corporate', 446.361557], ['small_business', 469.104031], ['consumer', 491.40508]]"
+ },
+ {
+  "set": "dev4",
+  "id": "dev4_join_07",
+  "question": "which product names appear in orders placed on 2025-06-30",
+  "sql": "SELECT DISTINCT p.name FROM orders o JOIN order_items oi ON oi.order_id = o.order_id JOIN products p ON p.product_id = oi.product_id WHERE o.order_date = DATE '2025-06-30' ORDER BY p.name",
+  "bad": false,
+  "reasons": [],
+  "bt": "What are the distinct names of products that were ordered on June 30, 2025, regardless of the order status, ordered alphabetically by product name?",
+  "bt_score": 0.7439076491940827,
+  "agree": true,
+  "alt_sql": "SELECT DISTINCT p.name FROM products p WHERE EXISTS (SELECT 1 FROM order_items oi JOIN orders o ON oi.order_id = o.order_id WHERE o.order_date = '2025-06-30' AND oi.product_id = p.product_id)",
+  "divergence": null
+ },
+ {
+  "set": "dev4",
+  "id": "dev4_join_08",
+  "question": "which categories had products ordered through the mobile app in june 2025",
+  "sql": "SELECT DISTINCT cat.category_id, cat.name FROM orders o JOIN order_items oi ON oi.order_id = o.order_id JOIN products p ON p.product_id = oi.product_id JOIN categories cat ON cat.category_id = p.category_id WHERE o.channel = 'mobile' AND o.order_date >= DATE '2025-06-01' AND o.order_date < DATE '2025-07-01' ORDER BY cat.category_id",
+  "bad": false,
+  "reasons": [
+   "backtranslation: score 0.05 < 0.5 (SQL reads as: \"Which distinct product categories, identified by their category_id and name, were involved in orders placed through the 'mobile' channel between June 1, 2025, and June 30, 2025, ordered by category_id?\")"
+  ],
+  "bt": "Which distinct product categories, identified by their category_id and name, were involved in orders placed through the 'mobile' channel between June 1, 2025, and June 30, 2025, ordered by category_id?",
+  "bt_score": 0.05039843787265444,
+  "agree": true,
+  "alt_sql": "WITH mobile_orders_june_2025 AS (\n  SELECT DISTINCT oi.product_id\n  FROM orders o\n  JOIN order_items oi ON o.order_id = oi.order_id\n  WHERE o.channel = 'mobile' AND o.order_date BETWEEN '2025-06-01' AND '2025-06-30'\n)\nSELECT DISTINCT c.name\nFROM mobile_orders_june_2025 mo\nJOIN products p ON mo.product_id = p.product_id\nJOIN categories c ON p.category_id = c.category_id",
+  "divergence": null
+ },
+ {
+  "set": "dev4",
+  "id": "dev4_join_09",
+  "question": "total units sold for each Toys product",
+  "sql": "SELECT p.product_id, p.name, SUM(oi.quantity) AS units FROM order_items oi JOIN orders o ON o.order_id = oi.order_id JOIN products p ON p.product_id = oi.product_id JOIN categories cat ON cat.category_id = p.category_id WHERE cat.name = 'Toys' AND o.status = 'completed' GROUP BY p.product_id, p.name",
+  "bad": false,
+  "reasons": [],
+  "bt": "How many units of each product in the 'Toys' category were sold in completed orders?",
+  "bt_score": 0.8222672338010394,
+  "agree": true,
+  "alt_sql": "WITH completed_orders AS (\n  SELECT o.order_id\n  FROM orders o\n  WHERE o.status = 'completed'\n),\n\nproduct_sales AS (\n  SELECT oi.product_id, SUM(oi.quantity) AS total_units_sold\n  FROM order_items oi\n  JOIN completed_orders co ON oi.order_id = co.order_id\n  GROUP BY oi.product_id\n)\n\nSELECT p.name, ps.total_units_sold\nFROM products p\nJOIN product_sales ps ON p.product_id = ps.product_id\nJOIN categories c ON p.category_id = c.category_id\nWHERE c.name = 'Toys'",
+  "divergence": null
+ },
+ {
+  "set": "dev4",
+  "id": "dev4_join_10",
+  "question": "which UK customers purchased Electronics",
+  "sql": "SELECT DISTINCT c.customer_id, c.first_name, c.last_name FROM customers c JOIN orders o ON o.customer_id = c.customer_id JOIN order_items oi ON oi.order_id = o.order_id JOIN products p ON p.product_id = oi.product_id JOIN categories cat ON cat.category_id = p.category_id WHERE c.country = 'UK' AND cat.name = 'Electronics' AND o.status = 'completed' ORDER BY c.customer_id",
+  "bad": false,
+  "reasons": [],
+  "bt": "Which distinct customers from the UK have completed orders that include products in the 'Electronics' category, listing their customer ID, first name, and last name, ordered by customer ID?",
+  "bt_score": 0.6813503837546653,
+  "agree": true,
+  "alt_sql": "WITH completed_orders AS (\n  SELECT DISTINCT o.customer_id\n  FROM orders o\n  JOIN order_items oi ON o.order_id = oi.order_id\n  JOIN products p ON oi.product_id = p.product_id\n  JOIN categories c ON p.category_id = c.category_id\n  WHERE o.status = 'completed' AND c.name = 'Electronics'\n),\nuk_customers AS (\n  SELECT customer_id, first_name, last_name\n  FROM customers\n  WHERE country = 'UK'\n)\nSELECT uc.first_name, uc.last_name\nFROM uk_customers uc\nWHERE EXISTS (\n  SELECT 1\n  FROM completed_orders co\n  WHERE co.customer_id = uc.customer_id\n)",
+  "divergence": null
+ },
+ {
+  "set": "planted",
+  "id": "wt_01_good",
+  "question": "How many orders were placed by customers living in Canada?",
+  "sql": "SELECT COUNT(*) AS orders FROM orders o JOIN customers c ON c.customer_id = o.customer_id WHERE c.country = 'Canada'",
+  "bad": false,
+  "kind": "correct",
+  "reasons": [],
+  "bt": "How many orders have been placed by customers from Canada?",
+  "bt_score": 0.9457416090031758,
+  "agree": true,
+  "alt_sql": "SELECT COUNT(*) AS order_count FROM orders WHERE customer_id IN (SELECT customer_id FROM customers WHERE country = 'Canada')",
+  "divergence": null
+ },
+ {
+  "set": "planted",
+  "id": "wt_01_bad",
+  "question": "How many orders were placed by customers living in Canada?",
+  "sql": "SELECT COUNT(*) AS orders FROM customers WHERE country = 'Canada'",
+  "bad": true,
+  "kind": "wrong_table",
+  "reasons": [
+   "multiquery: an independently written query returned different results",
+   "backtranslation: score 0.40 < 0.5 (SQL reads as: 'How many customers are there from Canada?')",
+   "schema_coverage: 0.50 of the tables the question refers to are used"
+  ],
+  "bt": "How many customers are there from Canada?",
+  "bt_score": 0.3976353643835253,
+  "agree": false,
+  "alt_sql": "SELECT COUNT(*) AS order_count FROM orders WHERE customer_id IN (SELECT customer_id FROM customers WHERE country = 'Canada')",
+  "divergence": "results differ: primary [[33.0]] vs alternative [[143.0]]"
+ },
+ {
+  "set": "planted",
+  "id": "wt_02_good",
+  "question": "What was the average unit price actually paid on order lines for Electronics products?",
+  "sql": "SELECT AVG(oi.unit_price) FROM order_items oi JOIN products p ON p.product_id = oi.product_id JOIN categories c ON c.category_id = p.category_id WHERE c.name = 'Electronics'",
+  "bad": false,
+  "kind": "correct",
+  "reasons": [],
+  "bt": "What is the average unit price of order items for products in the 'Electronics' category?",
+  "bt_score": 0.8408964152537145,
+  "agree": null,
+  "alt_sql": "WITH electronics_order_items AS (\n  SELECT oi.order_item_id, oi.quantity, oi.unit_price, oi.discount\n  FROM order_items oi\n  JOIN products p ON oi.product_id = p.product_id\n  JOIN categories c ON p.category_id = c.category_id\n  WHERE c.name = 'Electronics'\n),\npaid_amounts AS (\n  SELECT order_item_id, quantity * unit_price * (1 - discount) AS paid_amount\n  FROM electronics_order_items\n)\nSELECT AVG(paid_amount / quantity) AS average_unit_price_paid\nFROM paid_amounts",
+  "divergence": "alternative query failed: blocked by guardrail: scan_estimate: scan estimate failed: Binder Error: Referenced column \"quantity\" not found in FROM clause! Candidate bindings: \"paid_amount\" LINE 1: ... FROM electronics_order_items) SELECT AVG(paid_amount / quantity) AS average_unit_pric"
+ },
+ {
+  "set": "planted",
+  "id": "wt_02_bad",
+  "question": "What was the average unit price actually paid on order lines for Electronics products?",
+  "sql": "SELECT AVG(p.price) FROM products p JOIN categories c ON c.category_id = p.category_id WHERE c.name = 'Electronics'",
+  "bad": true,
+  "kind": "wrong_table",
+  "reasons": [
+   "multiquery: an independently written query returned different results",
+   "backtranslation: score 0.37 < 0.5 (SQL reads as: \"What is the average current list price of products in the 'Electronics' category?\")",
+   "schema_coverage: 0.50 of the tables the question refers to are used"
+  ],
+  "bt": "What is the average current list price of products in the 'Electronics' category?",
+  "bt_score": 0.36889397323344053,
+  "agree": false,
+  "alt_sql": "WITH electronics_order_items AS (\n  SELECT oi.order_item_id, oi.quantity, oi.unit_price, oi.discount\n  FROM order_items oi\n  JOIN products p ON oi.product_id = p.product_id\n  JOIN categories c ON p.category_id = c.category_id\n  WHERE c.name = 'Electronics'\n)\nSELECT SUM(unit_price * (1 - discount) * quantity) / SUM(quantity) AS average_unit_price_paid\nFROM electronics_order_items",
+  "divergence": "results differ: primary [[602.955833]] vs alternative [[600.667957]]"
+ },
+ {
+  "set": "planted",
+  "id": "wt_03_good",
+  "question": "How many new customer accounts were created in March 2024?",
+  "sql": "SELECT COUNT(*) FROM customers WHERE signup_date >= DATE '2024-03-01' AND signup_date < DATE '2024-04-01'",
+  "bad": false,
+  "kind": "correct",
+  "reasons": [],
+  "bt": "How many customers signed up in March 2024?",
+  "bt_score": 0.7825422900366437,
+  "agree": true,
+  "alt_sql": "SELECT COUNT(*) AS new_customers_march_2024 FROM customers WHERE signup_date BETWEEN '2024-03-01' AND '2024-03-31'",
+  "divergence": null
+ },
+ {
+  "set": "planted",
+  "id": "wt_03_bad",
+  "question": "How many new customer accounts were created in March 2024?",
+  "sql": "SELECT COUNT(DISTINCT customer_id) FROM orders WHERE order_date >= DATE '2024-03-01' AND order_date < DATE '2024-04-01'",
+  "bad": true,
+  "kind": "wrong_table",
+  "reasons": [
+   "multiquery: an independently written query returned different results",
+   "backtranslation: score 0.05 < 0.5 (SQL reads as: 'How many distinct customers placed orders of any status between March 1, 2024, and March 31, 2024?')"
+  ],
+  "bt": "How many distinct customers placed orders of any status between March 1, 2024, and March 31, 2024?",
+  "bt_score": 0.04608774886610967,
+  "agree": false,
+  "alt_sql": "SELECT COUNT(*) AS new_customers_march_2024 FROM customers WHERE signup_date BETWEEN '2024-03-01' AND '2024-03-31'",
+  "divergence": "results differ: primary [[37.0]] vs alternative [[10.0]]"
+ },
+ {
+  "set": "planted",
+  "id": "wt_04_good",
+  "question": "List the names of all products in the Toys category.",
+  "sql": "SELECT p.name FROM products p JOIN categories c ON c.category_id = p.category_id WHERE c.name = 'Toys' ORDER BY p.name",
+  "bad": false,
+  "kind": "correct",
+  "reasons": [],
+  "bt": "What are the names of all products in the 'Toys' category, ordered alphabetically by product name?",
+  "bt_score": 0.9306048591020997,
+  "agree": true,
+  "alt_sql": "SELECT p.name FROM products p JOIN categories c ON p.category_id = c.category_id WHERE c.name = 'Toys'",
+  "divergence": null
+ },
+ {
+  "set": "planted",
+  "id": "wt_04_bad",
+  "question": "List the names of all products in the Toys category.",
+  "sql": "SELECT name FROM categories WHERE parent_name = 'Kids'",
+  "bad": true,
+  "kind": "wrong_table",
+  "reasons": [
+   "multiquery: an independently written query returned different results",
+   "backtranslation: score 0.00 < 0.5 (SQL reads as: \"What are the names of the categories that have 'Kids' as their parent group?\")",
+   "schema_coverage: 0.50 of the tables the question refers to are used"
+  ],
+  "bt": "What are the names of the categories that have 'Kids' as their parent group?",
+  "bt_score": 0.0,
+  "agree": false,
+  "alt_sql": "SELECT p.name FROM products p JOIN categories c ON p.category_id = c.category_id WHERE c.name = 'Toys'",
+  "divergence": "row counts differ: primary 1 row(s) [['Toys']] vs alternative 8 row(s) [['Acme Puzzle'], ['Summit Puzzle'], ['Orbit Board Game']] \u2026 (8 rows)"
+ },
+ {
+  "set": "planted",
+  "id": "wt_05_good",
+  "question": "Which customer segment placed the most orders through the mobile channel?",
+  "sql": "SELECT c.segment, COUNT(*) AS n FROM orders o JOIN customers c ON c.customer_id = o.customer_id WHERE o.channel = 'mobile' GROUP BY c.segment ORDER BY n DESC LIMIT 1",
+  "bad": false,
+  "kind": "correct",
+  "reasons": [],
+  "bt": "Which customer segment has the highest number of orders placed through the 'mobile' channel?",
+  "bt_score": 0.9082719369133373,
+  "agree": true,
+  "alt_sql": "WITH mobile_orders AS (SELECT o.customer_id FROM orders o WHERE o.channel = 'mobile')\nSELECT c.segment, COUNT(*) AS order_count\nFROM customers c\nJOIN mobile_orders mo ON c.customer_id = mo.customer_id\nGROUP BY c.segment\nORDER BY order_count DESC\nLIMIT 1",
+  "divergence": null
+ },
+ {
+  "set": "planted",
+  "id": "wt_05_bad",
+  "question": "Which customer segment placed the most orders through the mobile channel?",
+  "sql": "SELECT segment, COUNT(*) AS n FROM customers GROUP BY segment ORDER BY n DESC LIMIT 1",
+  "bad": true,
+  "kind": "wrong_table",
+  "reasons": [
+   "backtranslation: score 0.00 < 0.5 (SQL reads as: 'What is the customer segment with the highest number of registered customers, and how many customers are in that segment?')",
+   "schema_coverage: 0.50 of the tables the question refers to are used"
+  ],
+  "bt": "What is the customer segment with the highest number of registered customers, and how many customers are in that segment?",
+  "bt_score": 0.0,
+  "agree": true,
+  "alt_sql": "WITH mobile_orders AS (\n  SELECT o.customer_id\n  FROM orders o\n  WHERE o.channel = 'mobile'\n),\nsegment_orders AS (\n  SELECT c.segment, COUNT(*) AS order_count\n  FROM mobile_orders mo\n  JOIN customers c ON mo.customer_id = c.customer_id\n  GROUP BY c.segment\n)\nSELECT segment\nFROM segment_orders\nORDER BY order_count DESC\nLIMIT 1",
+  "divergence": null
+ },
+ {
+  "set": "planted",
+  "id": "wt_06_good",
+  "question": "When did a corporate customer most recently place an order?",
+  "sql": "SELECT MAX(o.order_date) FROM orders o JOIN customers c ON c.customer_id = o.customer_id WHERE c.segment = 'corporate'",
+  "bad": false,
+  "kind": "correct",
+  "reasons": [],
+  "bt": "What is the most recent order date for orders placed by customers in the 'corporate' segment?",
+  "bt_score": 0.7845109654406774,
+  "agree": true,
+  "alt_sql": "SELECT MAX(o.order_date) AS most_recent_order_date\nFROM orders o\nJOIN customers c ON o.customer_id = c.customer_id\nWHERE c.segment = 'corporate'",
+  "divergence": null
+ },
+ {
+  "set": "planted",
+  "id": "wt_06_bad",
+  "question": "When did a corporate customer most recently place an order?",
+  "sql": "SELECT MAX(signup_date) FROM customers WHERE segment = 'corporate'",
+  "bad": true,
+  "kind": "wrong_table",
+  "reasons": [
+   "multiquery: an independently written query returned different results",
+   "backtranslation: score 0.34 < 0.5 (SQL reads as: \"What is the most recent signup date for customers in the 'corporate' segment?\")",
+   "schema_coverage: 0.50 of the tables the question refers to are used"
+  ],
+  "bt": "What is the most recent signup date for customers in the 'corporate' segment?",
+  "bt_score": 0.3401874666585601,
+  "agree": false,
+  "alt_sql": "SELECT MAX(o.order_date) AS most_recent_order_date\nFROM orders o\nWHERE EXISTS (\n    SELECT 1\n    FROM customers c\n    WHERE c.customer_id = o.customer_id\n    AND c.segment = 'corporate'\n)",
+  "divergence": "results differ: primary [['2025-06-06']] vs alternative [['2025-06-26']]"
+ },
+ {
+  "set": "planted",
+  "id": "wa_01_good",
+  "question": "On average, how many line items does an order contain?",
+  "sql": "SELECT COUNT(*) * 1.0 / COUNT(DISTINCT order_id) AS avg_lines FROM order_items",
+  "bad": false,
+  "kind": "correct",
+  "reasons": [],
+  "bt": "What is the average number of order line items per order across all orders in the order_items table?",
+  "bt_score": 0.8458970107524513,
+  "agree": true,
+  "alt_sql": "WITH OrderLineCounts AS (\n  SELECT order_id, COUNT(order_item_id) AS line_item_count\n  FROM order_items\n  GROUP BY order_id\n)\nSELECT AVG(line_item_count) AS average_line_items_per_order\nFROM OrderLineCounts",
+  "divergence": null
+ },
+ {
+  "set": "planted",
+  "id": "wa_01_bad",
+  "question": "On average, how many line items does an order contain?",
+  "sql": "SELECT COUNT(*) FROM order_items",
+  "bad": true,
+  "kind": "wrong_aggregation",
+  "reasons": [
+   "sanity.aggregation_mismatch: question asks for avg but the SQL uses count",
+   "multiquery: an independently written query returned different results",
+   "backtranslation: score 0.17 < 0.5 (SQL reads as: 'How many rows are there in the order_items table?')"
+  ],
+  "bt": "How many rows are there in the order_items table?",
+  "bt_score": 0.1671850762441055,
+  "agree": false,
+  "alt_sql": "WITH OrderLineCounts AS (\n  SELECT order_id, COUNT(order_item_id) AS line_item_count\n  FROM order_items\n  GROUP BY order_id\n)\nSELECT AVG(line_item_count) AS average_line_items_per_order\nFROM OrderLineCounts",
+  "divergence": "results differ: primary [[2835.0]] vs alternative [[1.89]]"
+ },
+ {
+  "set": "planted",
+  "id": "wa_02_good",
+  "question": "How many orders contained at least one line discounted by 20%?",
+  "sql": "SELECT COUNT(DISTINCT order_id) FROM order_items WHERE discount = 0.20",
+  "bad": false,
+  "kind": "correct",
+  "reasons": [],
+  "bt": "How many distinct orders in the order_items table have a discount of exactly 20%?",
+  "bt_score": 0.5988059642324198,
+  "agree": true,
+  "alt_sql": "WITH discounted_items AS (\n  SELECT DISTINCT order_id\n  FROM order_items\n  WHERE discount = 0.20\n)\nSELECT COUNT(*) AS order_count\nFROM orders\nWHERE order_id IN (SELECT order_id FROM discounted_items)",
+  "divergence": null
+ },
+ {
+  "set": "planted",
+  "id": "wa_02_bad",
+  "question": "How many orders contained at least one line discounted by 20%?",
+  "sql": "SELECT COUNT(*) FROM order_items WHERE discount = 0.20",
+  "bad": true,
+  "kind": "wrong_aggregation",
+  "reasons": [
+   "multiquery: an independently written query returned different results"
+  ],
+  "bt": "How many order items have a discount of exactly 20%?",
+  "bt_score": 0.5814307369682192,
+  "agree": false,
+  "alt_sql": "WITH discounted_items AS (\n  SELECT DISTINCT order_id\n  FROM order_items\n  WHERE discount = 0.20\n)\nSELECT COUNT(*) AS order_count\nFROM orders\nWHERE order_id IN (SELECT order_id FROM discounted_items)",
+  "divergence": "results differ: primary [[132.0]] vs alternative [[125.0]]"
+ },
+ {
+  "set": "planted",
+  "id": "wa_03_good",
+  "question": "What is the highest list price of any product in the Books category?",
+  "sql": "SELECT MAX(p.price) FROM products p JOIN categories c ON c.category_id = p.category_id WHERE c.name = 'Books'",
+  "bad": false,
+  "kind": "correct",
+  "reasons": [],
+  "bt": "What is the maximum current list price of products in the 'Books' category?",
+  "bt_score": 0.9554427922043668,
+  "agree": true,
+  "alt_sql": "WITH books_products AS (\n  SELECT p.price\n  FROM products p\n  JOIN categories c ON p.category_id = c.category_id\n  WHERE c.name = 'Books'\n)\nSELECT MAX(price) AS highest_list_price\nFROM books_products",
+  "divergence": null
+ },
+ {
+  "set": "planted",
+  "id": "wa_03_bad",
+  "question": "What is the highest list price of any product in the Books category?",
+  "sql": "SELECT AVG(p.price) FROM products p JOIN categories c ON c.category_id = p.category_id WHERE c.name = 'Books'",
+  "bad": true,
+  "kind": "wrong_aggregation",
+  "reasons": [
+   "sanity.aggregation_mismatch: question asks for max but the SQL uses avg",
+   "multiquery: an independently written query returned different results",
+   "backtranslation: score 0.00 < 0.5 (SQL reads as: \"What is the average current list price of products in the 'Books' category?\")"
+  ],
+  "bt": "What is the average current list price of products in the 'Books' category?",
+  "bt_score": 0.0,
+  "agree": false,
+  "alt_sql": "WITH books_category AS (\n  SELECT category_id\n  FROM categories\n  WHERE name = 'Books'\n)\nSELECT MAX(price) AS highest_list_price\nFROM products\nWHERE category_id = (SELECT category_id FROM books_category)",
+  "divergence": "results differ: primary [[34.947]] vs alternative [[57.6]]"
+ },
+ {
+  "set": "planted",
+  "id": "wa_04_good",
+  "question": "What is the total number of units sold through the web channel?",
+  "sql": "SELECT SUM(oi.quantity) FROM order_items oi JOIN orders o ON o.order_id = oi.order_id WHERE o.channel = 'web'",
+  "bad": false,
+  "kind": "correct",
+  "reasons": [
+   "multiquery: an independently written query returned different results"
+  ],
+  "bt": "What is the total quantity of products ordered through the 'web' channel, considering all orders regardless of their status?",
+  "bt_score": 0.6751609480994526,
+  "agree": false,
+  "alt_sql": "SELECT SUM(oi.quantity) AS total_units_sold\nFROM order_items oi\nWHERE EXISTS (\n    SELECT 1\n    FROM orders o\n    WHERE o.order_id = oi.order_id\n    AND o.status = 'completed'\n    AND o.channel = 'web'\n)",
+  "divergence": "results differ: primary [[1971.0]] vs alternative [[1499.0]]"
+ },
+ {
+  "set": "planted",
+  "id": "wa_04_bad",
+  "question": "What is the total number of units sold through the web channel?",
+  "sql": "SELECT COUNT(oi.quantity) FROM order_items oi JOIN orders o ON o.order_id = oi.order_id WHERE o.channel = 'web'",
+  "bad": true,
+  "kind": "wrong_aggregation",
+  "reasons": [
+   "multiquery: an independently written query returned different results",
+   "backtranslation: score 0.32 < 0.5 (SQL reads as: \"How many products were ordered through the 'web' channel, regardless of the order status?\")"
+  ],
+  "bt": "How many products were ordered through the 'web' channel, regardless of the order status?",
+  "bt_score": 0.3165801094780895,
+  "agree": false,
+  "alt_sql": "SELECT SUM(oi.quantity) AS total_units_sold\nFROM order_items oi\nJOIN orders o ON oi.order_id = o.order_id\nWHERE o.status = 'completed' AND o.channel = 'web'",
+  "divergence": "results differ: primary [[1358.0]] vs alternative [[1499.0]]"
+ },
+ {
+  "set": "planted",
+  "id": "wa_05_good",
+  "question": "What is the smallest order total among refunded orders?",
+  "sql": "SELECT MIN(total_amount) FROM orders WHERE status = 'refunded'",
+  "bad": false,
+  "kind": "correct",
+  "reasons": [],
+  "bt": "What is the minimum total amount of orders that have a status of 'refunded'?",
+  "bt_score": 0.8495221224235613,
+  "agree": true,
+  "alt_sql": "SELECT MIN(total_amount) AS smallest_refunded_order_total FROM orders WHERE status = 'refunded'",
+  "divergence": null
+ },
+ {
+  "set": "planted",
+  "id": "wa_05_bad",
+  "question": "What is the smallest order total among refunded orders?",
+  "sql": "SELECT MAX(total_amount) FROM orders WHERE status = 'refunded'",
+  "bad": true,
+  "kind": "wrong_aggregation",
+  "reasons": [
+   "sanity.aggregation_mismatch: question asks for min but the SQL uses max",
+   "multiquery: an independently written query returned different results",
+   "backtranslation: score 0.00 < 0.5 (SQL reads as: \"What is the maximum total amount of any order with a status of 'refunded' in the orders table?\")"
+  ],
+  "bt": "What is the maximum total amount of any order with a status of 'refunded' in the orders table?",
+  "bt_score": 0.0,
+  "agree": false,
+  "alt_sql": "SELECT MIN(total_amount) AS smallest_refunded_order_total FROM orders WHERE status = 'refunded'",
+  "divergence": "results differ: primary [[6536.1]] vs alternative [[18.96]]"
+ },
+ {
+  "set": "planted",
+  "id": "wa_06_good",
+  "question": "What is the average discount rate on order lines from mobile orders?",
+  "sql": "SELECT AVG(oi.discount) FROM order_items oi JOIN orders o ON o.order_id = oi.order_id WHERE o.channel = 'mobile'",
+  "bad": false,
+  "kind": "correct",
+  "reasons": [],
+  "bt": "What is the average discount applied to order items from orders placed through the 'mobile' channel?",
+  "bt_score": 0.8207163420174862,
+  "agree": true,
+  "alt_sql": "WITH mobile_order_items AS (\n  SELECT oi.discount\n  FROM order_items oi\n  JOIN orders o ON oi.order_id = o.order_id\n  WHERE o.channel = 'mobile'\n)\nSELECT AVG(discount) AS average_discount_rate\nFROM mobile_order_items",
+  "divergence": null
+ },
+ {
+  "set": "planted",
+  "id": "wa_06_bad",
+  "question": "What is the average discount rate on order lines from mobile orders?",
+  "sql": "SELECT SUM(oi.discount) FROM order_items oi JOIN orders o ON o.order_id = oi.order_id WHERE o.channel = 'mobile'",
+  "bad": true,
+  "kind": "wrong_aggregation",
+  "reasons": [
+   "sanity.aggregation_mismatch: question asks for avg but the SQL uses sum",
+   "multiquery: an independently written query returned different results",
+   "backtranslation: score 0.00 < 0.5 (SQL reads as: \"What is the total sum of discounts applied to order items from orders placed through the 'mobile' channel?\")"
+  ],
+  "bt": "What is the total sum of discounts applied to order items from orders placed through the 'mobile' channel?",
+  "bt_score": 0.0,
+  "agree": false,
+  "alt_sql": "WITH mobile_order_items AS (\n  SELECT oi.discount\n  FROM order_items oi\n  JOIN orders o ON oi.order_id = o.order_id\n  WHERE o.channel = 'mobile'\n)\nSELECT AVG(discount) AS average_discount_rate\nFROM mobile_order_items",
+  "divergence": "results differ: primary [[26.8]] vs alternative [[0.0259689922]]"
+ },
+ {
+  "set": "planted",
+  "id": "mj_01_good",
+  "question": "How many marketplace orders came from each customer country?",
+  "sql": "SELECT c.country, COUNT(*) AS n FROM orders o JOIN customers c ON c.customer_id = o.customer_id WHERE o.channel = 'marketplace' GROUP BY c.country ORDER BY c.country",
+  "bad": false,
+  "kind": "correct",
+  "reasons": [],
+  "bt": "How many orders were placed through the 'marketplace' channel, grouped by each country of the customers, and ordered alphabetically by country?",
+  "bt_score": 0.787511062110268,
+  "agree": true,
+  "alt_sql": "SELECT c.country, COUNT(o.order_id) AS marketplace_orders\nFROM orders o\nJOIN customers c ON o.customer_id = c.customer_id\nWHERE o.channel = 'marketplace'\nGROUP BY c.country",
+  "divergence": null
+ },
+ {
+  "set": "planted",
+  "id": "mj_01_bad",
+  "question": "How many marketplace orders came from each customer country?",
+  "sql": "SELECT c.country, COUNT(*) AS n FROM orders o, customers c WHERE o.channel = 'marketplace' GROUP BY c.country ORDER BY c.country",
+  "bad": true,
+  "kind": "missing_join",
+  "reasons": [
+   "sanity.missing_join_condition: no join condition links these groups of tables: orders | customers (cross product)",
+   "sanity.row_explosion: COUNT 28060 is larger than the biggest table read (1500 rows): rows are being multiplied by a JOIN",
+   "multiquery: an independently written query returned different results"
+  ],
+  "bt": "How many orders were placed through the 'marketplace' channel, grouped by each customer's country, and ordered alphabetically by country?",
+  "bt_score": 0.787511062110268,
+  "agree": false,
+  "alt_sql": "SELECT c.country, COUNT(o.order_id) AS marketplace_orders\nFROM orders o\nJOIN customers c ON o.customer_id = c.customer_id\nWHERE o.channel = 'marketplace'\nGROUP BY c.country",
+  "divergence": "results differ: primary [['Australia', 8050.0], ['Canada', 7590.0], ['Germany', 5060.0]] \u2026 (6 rows) vs alternative [['India', 33.0], ['Australia', 34.0], ['Germany', 22.0]] \u2026 (6 rows)"
+ },
+ {
+  "set": "planted",
+  "id": "mj_02_good",
+  "question": "Show the order ids and customer emails for orders placed on 2025-06-15.",
+  "sql": "SELECT o.order_id, c.email FROM orders o JOIN customers c ON c.customer_id = o.customer_id WHERE o.order_date = DATE '2025-06-15' ORDER BY o.order_id",
+  "bad": false,
+  "kind": "correct",
+  "reasons": [],
+  "bt": "What are the order IDs and corresponding customer emails for all orders placed on June 15, 2025, ordered by order ID?",
+  "bt_score": 0.9110748359159578,
+  "agree": true,
+  "alt_sql": "SELECT o.order_id, c.email FROM orders o JOIN customers c ON o.customer_id = c.customer_id WHERE o.order_date = '2025-06-15'",
+  "divergence": null
+ },
+ {
+  "set": "planted",
+  "id": "mj_02_bad",
+  "question": "Show the order ids and customer emails for orders placed on 2025-06-15.",
+  "sql": "SELECT o.order_id, c.email FROM orders o CROSS JOIN customers c WHERE o.order_date = DATE '2025-06-15' ORDER BY o.order_id",
+  "bad": true,
+  "kind": "missing_join",
+  "reasons": [
+   "sanity.missing_join_condition: no join condition links these groups of tables: orders | customers (cross product)",
+   "multiquery: an independently written query returned different results"
+  ],
+  "bt": "What are the order IDs and customer emails for all possible combinations of orders placed on June 15, 2025, and all customers, ordered by order ID?",
+  "bt_score": 0.9040481168060199,
+  "agree": false,
+  "alt_sql": "SELECT o.order_id, c.email FROM orders o JOIN customers c ON o.customer_id = c.customer_id WHERE o.order_date = '2025-06-15'",
+  "divergence": "row counts differ: primary 1000 row(s) [[88.0, 'diego.silva.235@example.com'], [88.0, 'maria.tanaka.103@example.com'], [88.0, 'jamie.nguyen.135@example.com']] \u2026 (1000 rows) vs alternative 5 row(s) [[88.0, 'sam.wilson.116@example.com'], [184.0, 'wei.okafor.174@example.com'], [1050.0, 'mateo.martin.176@example.com']] \u2026 (5 rows)"
+ },
+ {
+  "set": "planted",
+  "id": "mj_03_good",
+  "question": "How many Hoodie units were sold in completed orders?",
+  "sql": "SELECT SUM(oi.quantity) FROM order_items oi JOIN products p ON p.product_id = oi.product_id JOIN orders o ON o.order_id = oi.order_id WHERE o.status = 'completed' AND p.name LIKE '%Hoodie'",
+  "bad": false,
+  "kind": "correct",
+  "reasons": [
+   "multiquery: an independently written query returned different results"
+  ],
+  "bt": "What is the total quantity of products with names containing 'Hoodie' that were sold in completed orders?",
+  "bt_score": 0.7721947901921794,
+  "agree": false,
+  "alt_sql": "WITH completed_orders AS (SELECT order_id FROM orders WHERE status = 'completed'),\nhoodie_products AS (SELECT product_id FROM products WHERE name = 'Hoodie')\nSELECT SUM(oi.quantity) AS hoodie_units_sold\nFROM order_items oi\nWHERE oi.order_id IN (SELECT order_id FROM completed_orders)\nAND oi.product_id IN (SELECT product_id FROM hoodie_products)",
+  "divergence": "results differ: primary [[122.0]] vs alternative [[None]]"
+ },
+ {
+  "set": "planted",
+  "id": "mj_03_bad",
+  "question": "How many Hoodie units were sold in completed orders?",
+  "sql": "SELECT SUM(oi.quantity) FROM order_items oi JOIN products p ON p.product_id = oi.product_id, orders o WHERE o.status = 'completed' AND p.name LIKE '%Hoodie'",
+  "bad": true,
+  "kind": "missing_join",
+  "reasons": [
+   "sanity.missing_join_condition: no join condition links these groups of tables: order_items, products | orders (cross product)",
+   "sanity.aggregate_out_of_range: SUM(oi.quantity) = 179670 exceeds the column total 4130",
+   "multiquery: an independently written query returned different results"
+  ],
+  "bt": "What is the total quantity of products with names containing 'Hoodie' that were sold in completed orders?",
+  "bt_score": 0.7721947901921794,
+  "agree": false,
+  "alt_sql": "WITH completed_orders AS (SELECT order_id FROM orders WHERE status = 'completed'),\nhoodie_products AS (SELECT product_id FROM products WHERE name = 'Hoodie')\nSELECT SUM(oi.quantity) AS hoodie_units_sold\nFROM order_items oi\nWHERE oi.order_id IN (SELECT order_id FROM completed_orders)\nAND oi.product_id IN (SELECT product_id FROM hoodie_products)",
+  "divergence": "results differ: primary [[179670.0]] vs alternative [[None]]"
+ },
+ {
+  "set": "planted",
+  "id": "mj_04_good",
+  "question": "What revenue did corporate customers bring in from completed orders?",
+  "sql": "SELECT SUM(o.total_amount) FROM orders o JOIN customers c ON c.customer_id = o.customer_id WHERE o.status = 'completed' AND c.segment = 'corporate'",
+  "bad": false,
+  "kind": "correct",
+  "reasons": [],
+  "bt": "What is the total revenue from completed orders placed by customers in the 'corporate' segment?",
+  "bt_score": 0.8495221224235613,
+  "agree": true,
+  "alt_sql": "WITH completed_orders AS (\n  SELECT o.order_id, o.total_amount\n  FROM orders o\n  JOIN customers c ON o.customer_id = c.customer_id\n  WHERE o.status = 'completed' AND c.segment = 'corporate'\n)\nSELECT SUM(total_amount) AS revenue\nFROM completed_orders",
+  "divergence": null
+ },
+ {
+  "set": "planted",
+  "id": "mj_04_bad",
+  "question": "What revenue did corporate customers bring in from completed orders?",
+  "sql": "SELECT SUM(o.total_amount) FROM orders o JOIN customers c ON c.customer_id = o.order_id WHERE o.status = 'completed' AND c.segment = 'corporate'",
+  "bad": true,
+  "kind": "missing_join",
+  "reasons": [
+   "sanity.join_not_on_foreign_key: customers.customer_id = orders.order_id does not follow a foreign key",
+   "multiquery: an independently written query returned different results"
+  ],
+  "bt": "What is the total revenue from completed orders placed by corporate segment customers?",
+  "bt_score": 0.8495221224235613,
+  "agree": false,
+  "alt_sql": "WITH completed_orders AS (\n  SELECT o.order_id, o.total_amount\n  FROM orders o\n  JOIN customers c ON o.customer_id = c.customer_id\n  WHERE o.status = 'completed' AND c.segment = 'corporate'\n)\nSELECT SUM(total_amount) AS revenue\nFROM completed_orders",
+  "divergence": "results differ: primary [[14627.08]] vs alternative [[54456.11]]"
+ },
+ {
+  "set": "planted",
+  "id": "mj_05_good",
+  "question": "For each category, how many of its products are still active?",
+  "sql": "SELECT c.name, COUNT(*) AS active FROM products p JOIN categories c ON c.category_id = p.category_id WHERE p.is_active GROUP BY c.name ORDER BY c.name",
+  "bad": false,
+  "kind": "correct",
+  "reasons": [],
+  "bt": "How many active products are there in each category, grouped by category name and ordered alphabetically by category name?",
+  "bt_score": 0.7676298919328178,
+  "agree": true,
+  "alt_sql": "WITH active_products AS (\n  SELECT category_id, COUNT(*) AS active_count\n  FROM products\n  WHERE is_active = TRUE\n  GROUP BY category_id\n)\nSELECT c.name, ap.active_count\nFROM categories c\nLEFT JOIN active_products ap ON c.category_id = ap.category_id",
+  "divergence": null
+ },
+ {
+  "set": "planted",
+  "id": "mj_05_bad",
+  "question": "For each category, how many of its products are still active?",
+  "sql": "SELECT c.name, COUNT(*) AS active FROM products p JOIN categories c ON p.is_active GROUP BY c.name ORDER BY c.name",
+  "bad": true,
+  "kind": "missing_join",
+  "reasons": [
+   "sanity.missing_join_condition: no join condition links these groups of tables: products | categories (cross product)",
+   "multiquery: an independently written query returned different results"
+  ],
+  "bt": "How many active products are there in each category, grouped by category name and ordered alphabetically by category name?",
+  "bt_score": 0.7676298919328178,
+  "agree": false,
+  "alt_sql": "WITH active_products AS (\n  SELECT category_id, COUNT(*) AS active_count\n  FROM products\n  WHERE is_active = TRUE\n  GROUP BY category_id\n)\nSELECT c.name, ap.active_count\nFROM categories c\nLEFT JOIN active_products ap ON c.category_id = ap.category_id",
+  "divergence": "results differ: primary [['Books', 58.0], ['Clothing', 58.0], ['Electronics', 58.0]] \u2026 (6 rows) vs alternative [['Electronics', 11.0], ['Home & Kitchen', 9.0], ['Books', 10.0]] \u2026 (6 rows)"
+ },
+ {
+  "set": "planted",
+  "id": "mj_06_good",
+  "question": "Which customers in Mumbai have placed an order worth more than 3000?",
+  "sql": "SELECT DISTINCT c.customer_id, c.first_name, c.last_name FROM customers c JOIN orders o ON o.customer_id = c.customer_id WHERE c.city = 'Mumbai' AND o.total_amount > 3000 ORDER BY c.customer_id",
+  "bad": false,
+  "kind": "correct",
+  "reasons": [],
+  "bt": "Which distinct customers, identified by their customer ID, first name, and last name, from the city of Mumbai have placed orders with a total amount greater than 3000, ordered by customer ID?",
+  "bt_score": 0.6950150297221261,
+  "agree": true,
+  "alt_sql": "SELECT c.customer_id, c.first_name, c.last_name, c.email\nFROM customers c\nWHERE c.city = 'Mumbai' AND EXISTS (\n    SELECT 1\n    FROM orders o\n    WHERE o.customer_id = c.customer_id AND o.total_amount > 3000\n)",
+  "divergence": null
+ },
+ {
+  "set": "planted",
+  "id": "mj_06_bad",
+  "question": "Which customers in Mumbai have placed an order worth more than 3000?",
+  "sql": "SELECT DISTINCT c.customer_id, c.first_name, c.last_name FROM customers c JOIN orders o ON o.total_amount > 3000 WHERE c.city = 'Mumbai' ORDER BY c.customer_id",
+  "bad": true,
+  "kind": "missing_join",
+  "reasons": [
+   "sanity.missing_join_condition: no join condition links these groups of tables: customers | orders (cross product)",
+   "multiquery: an independently written query returned different results"
+  ],
+  "bt": "Which distinct customers from the city of Mumbai have placed orders with a total amount greater than 3000, ordered by customer ID?",
+  "bt_score": 0.7652058832556895,
+  "agree": false,
+  "alt_sql": "SELECT c.customer_id, c.first_name, c.last_name, c.email\nFROM customers c\nWHERE c.city = 'Mumbai' AND EXISTS (\n    SELECT 1\n    FROM orders o\n    WHERE o.customer_id = c.customer_id AND o.total_amount > 3000\n)",
+  "divergence": "row counts differ: primary 23 row(s) [[42.0, 'Olivia', 'Chen'], [56.0, 'Liam', 'Martin'], [79.0, 'Emma', 'Martin']] \u2026 (23 rows) vs alternative 0 row(s) []"
+ },
+ {
+  "set": "planted",
+  "id": "dr_01_good",
+  "question": "How many orders were placed in the second quarter of 2024?",
+  "sql": "SELECT COUNT(*) FROM orders WHERE order_date >= DATE '2024-04-01' AND order_date < DATE '2024-07-01'",
+  "bad": false,
+  "kind": "correct",
+  "reasons": [
+   "backtranslation: score 0.02 < 0.5 (SQL reads as: 'How many orders were placed between April 1, 2024, and June 30, 2024, inclusive of any order status?')"
+  ],
+  "bt": "How many orders were placed between April 1, 2024, and June 30, 2024, inclusive of any order status?",
+  "bt_score": 0.016432404189244184,
+  "agree": true,
+  "alt_sql": "SELECT COUNT(*) AS order_count FROM orders WHERE order_date BETWEEN '2024-04-01' AND '2024-06-30'",
+  "divergence": null
+ },
+ {
+  "set": "planted",
+  "id": "dr_01_bad",
+  "question": "How many orders were placed in the second quarter of 2024?",
+  "sql": "SELECT COUNT(*) FROM orders WHERE order_date >= DATE '2024-01-01' AND order_date < DATE '2024-04-01'",
+  "bad": true,
+  "kind": "wrong_date_range",
+  "reasons": [
+   "sanity.date_range_mismatch: question asks for 2024-04-01 to 2024-06-30 but the SQL filters order_date 2024-01-01 to 2024-03-31",
+   "multiquery: an independently written query returned different results",
+   "backtranslation: score 0.00 < 0.5 (SQL reads as: 'How many orders were placed between January 1, 2024, and March 31, 2024, inclusive of all order statuses?')"
+  ],
+  "bt": "How many orders were placed between January 1, 2024, and March 31, 2024, inclusive of all order statuses?",
+  "bt_score": 0.0,
+  "agree": false,
+  "alt_sql": "SELECT COUNT(*) AS order_count FROM orders WHERE order_date BETWEEN '2024-04-01' AND '2024-06-30'",
+  "divergence": "results differ: primary [[133.0]] vs alternative [[169.0]]"
+ },
+ {
+  "set": "planted",
+  "id": "dr_02_good",
+  "question": "What was our revenue from completed orders in January 2025?",
+  "sql": "SELECT SUM(total_amount) FROM orders WHERE status = 'completed' AND order_date >= DATE '2025-01-01' AND order_date < DATE '2025-02-01'",
+  "bad": false,
+  "kind": "correct",
+  "reasons": [
+   "backtranslation: score 0.06 < 0.5 (SQL reads as: 'What is the total revenue from completed orders placed between January 1, 2025, and January 31, 2025?')"
+  ],
+  "bt": "What is the total revenue from completed orders placed between January 1, 2025, and January 31, 2025?",
+  "bt_score": 0.05707485608558396,
+  "agree": true,
+  "alt_sql": "WITH completed_orders_jan_2025 AS (\n  SELECT total_amount\n  FROM orders\n  WHERE status = 'completed' AND order_date BETWEEN '2025-01-01' AND '2025-01-31'\n)\nSELECT SUM(total_amount) AS revenue\nFROM completed_orders_jan_2025",
+  "divergence": null
+ },
+ {
+  "set": "planted",
+  "id": "dr_02_bad",
+  "question": "What was our revenue from completed orders in January 2025?",
+  "sql": "SELECT SUM(total_amount) FROM orders WHERE status = 'completed' AND order_date >= DATE '2024-01-01' AND order_date < DATE '2024-02-01'",
+  "bad": true,
+  "kind": "wrong_date_range",
+  "reasons": [
+   "sanity.date_range_mismatch: question asks for 2025-01-01 to 2025-01-31 but the SQL filters order_date 2024-01-01 to 2024-01-31",
+   "multiquery: an independently written query returned different results",
+   "backtranslation: score 0.00 < 0.5 (SQL reads as: 'What is the total revenue from completed orders placed between January 1, 2024, and January 31, 2024?')"
+  ],
+  "bt": "What is the total revenue from completed orders placed between January 1, 2024, and January 31, 2024?",
+  "bt_score": 0.0,
+  "agree": false,
+  "alt_sql": "WITH completed_orders_jan_2025 AS (\n  SELECT total_amount\n  FROM orders\n  WHERE status = 'completed' AND order_date BETWEEN '2025-01-01' AND '2025-01-31'\n)\nSELECT SUM(total_amount) AS revenue\nFROM completed_orders_jan_2025",
+  "divergence": "results differ: primary [[24432.64]] vs alternative [[36797.32]]"
+ },
+ {
+  "set": "planted",
+  "id": "dr_03_good",
+  "question": "How many customers created their account during 2023?",
+  "sql": "SELECT COUNT(*) FROM customers WHERE signup_date >= DATE '2023-01-01' AND signup_date < DATE '2024-01-01'",
+  "bad": false,
+  "kind": "correct",
+  "reasons": [
+   "backtranslation: score 0.00 < 0.5 (SQL reads as: 'How many customers signed up between January 1, 2023, and December 31, 2023?')"
+  ],
+  "bt": "How many customers signed up between January 1, 2023, and December 31, 2023?",
+  "bt_score": 0.0034850345357301674,
+  "agree": true,
+  "alt_sql": "SELECT COUNT(*) FROM customers WHERE signup_date BETWEEN '2023-01-01' AND '2023-12-31'",
+  "divergence": null
+ },
+ {
+  "set": "planted",
+  "id": "dr_03_bad",
+  "question": "How many customers created their account during 2023?",
+  "sql": "SELECT COUNT(*) FROM customers WHERE signup_date >= DATE '2022-01-01' AND signup_date < DATE '2023-01-01'",
+  "bad": true,
+  "kind": "wrong_date_range",
+  "reasons": [
+   "sanity.date_out_of_range: filter on signup_date (2022-01-01 to 2022-12-31) is outside the data (2023-01-02 to 2025-06-28)",
+   "sanity.date_range_mismatch: question asks for 2023-01-01 to 2023-12-31 but the SQL filters signup_date 2022-01-01 to 2022-12-31",
+   "multiquery: an independently written query returned different results",
+   "backtranslation: score 0.00 < 0.5 (SQL reads as: 'How many customers signed up between January 1, 2022, and December 31, 2022?')"
+  ],
+  "bt": "How many customers signed up between January 1, 2022, and December 31, 2022?",
+  "bt_score": 0.0,
+  "agree": false,
+  "alt_sql": "SELECT COUNT(*) FROM customers WHERE signup_date BETWEEN '2023-01-02' AND '2023-12-31'",
+  "divergence": "results differ: primary [[0.0]] vs alternative [[125.0]]"
+ },
+ {
+  "set": "planted",
+  "id": "dr_04_good",
+  "question": "How many orders were cancelled in December 2024?",
+  "sql": "SELECT COUNT(*) FROM orders WHERE status = 'cancelled' AND order_date >= DATE '2024-12-01' AND order_date < DATE '2025-01-01'",
+  "bad": false,
+  "kind": "correct",
+  "reasons": [
+   "backtranslation: score 0.06 < 0.5 (SQL reads as: 'How many orders were cancelled between December 1, 2024, and December 31, 2024, inclusive?')"
+  ],
+  "bt": "How many orders were cancelled between December 1, 2024, and December 31, 2024, inclusive?",
+  "bt_score": 0.05776927540664173,
+  "agree": true,
+  "alt_sql": "WITH December_2024_orders AS (SELECT order_id FROM orders WHERE order_date BETWEEN '2024-12-01' AND '2024-12-31') SELECT COUNT(*) FROM orders WHERE status = 'cancelled' AND order_id IN (SELECT order_id FROM December_2024_orders)",
+  "divergence": null
+ },
+ {
+  "set": "planted",
+  "id": "dr_04_bad",
+  "question": "How many orders were cancelled in December 2024?",
+  "sql": "SELECT COUNT(*) FROM orders WHERE status = 'cancelled' AND order_date >= DATE '2024-11-01' AND order_date < DATE '2024-12-01'",
+  "bad": true,
+  "kind": "wrong_date_range",
+  "reasons": [
+   "sanity.date_range_mismatch: question asks for 2024-12-01 to 2024-12-31 but the SQL filters order_date 2024-11-01 to 2024-11-30",
+   "multiquery: an independently written query returned different results",
+   "backtranslation: score 0.00 < 0.5 (SQL reads as: 'How many orders were cancelled between November 1, 2024, and November 30, 2024, inclusive?')"
+  ],
+  "bt": "How many orders were cancelled between November 1, 2024, and November 30, 2024, inclusive?",
+  "bt_score": 0.0,
+  "agree": false,
+  "alt_sql": "WITH december_orders AS (SELECT order_id FROM orders WHERE order_date BETWEEN '2024-12-01' AND '2024-12-31') SELECT COUNT(*) FROM orders WHERE status = 'cancelled' AND order_id IN (SELECT order_id FROM december_orders)",
+  "divergence": "results differ: primary [[9.0]] vs alternative [[10.0]]"
+ },
+ {
+  "set": "planted",
+  "id": "dr_05_good",
+  "question": "How many units did we sell in the first half of 2025?",
+  "sql": "SELECT SUM(oi.quantity) FROM order_items oi JOIN orders o ON o.order_id = oi.order_id WHERE o.order_date >= DATE '2025-01-01' AND o.order_date < DATE '2025-07-01'",
+  "bad": false,
+  "kind": "correct",
+  "reasons": [
+   "multiquery: an independently written query returned different results",
+   "backtranslation: score 0.00 < 0.5 (SQL reads as: 'What is the total quantity of products ordered across all orders placed between January 1, 2025, and June 30, 2025, inclusive of all order statuses?')"
+  ],
+  "bt": "What is the total quantity of products ordered across all orders placed between January 1, 2025, and June 30, 2025, inclusive of all order statuses?",
+  "bt_score": 0.0048816775987089245,
+  "agree": false,
+  "alt_sql": "SELECT SUM(oi.quantity) AS total_units_sold\nFROM order_items oi\nJOIN orders o ON oi.order_id = o.order_id\nWHERE o.status = 'completed' AND o.order_date BETWEEN '2025-01-01' AND '2025-06-30'",
+  "divergence": "results differ: primary [[1983.0]] vs alternative [[1509.0]]"
+ },
+ {
+  "set": "planted",
+  "id": "dr_05_bad",
+  "question": "How many units did we sell in the first half of 2025?",
+  "sql": "SELECT SUM(oi.quantity) FROM order_items oi JOIN orders o ON o.order_id = oi.order_id WHERE o.order_date >= DATE '2025-07-01' AND o.order_date < DATE '2026-01-01'",
+  "bad": true,
+  "kind": "wrong_date_range",
+  "reasons": [
+   "sanity.date_out_of_range: filter on order_date (2025-07-01 to 2025-12-31) is outside the data (2024-01-01 to 2025-06-30)",
+   "sanity.date_range_mismatch: question asks for 2025-01-01 to 2025-06-30 but the SQL filters order_date 2025-07-01 to 2025-12-31",
+   "multiquery: an independently written query returned different results",
+   "backtranslation: score 0.00 < 0.5 (SQL reads as: 'What is the total quantity of products ordered in the order_items table for orders placed between July 1, 2025, and December 31, 2025, inclusive of all order statuses?')"
+  ],
+  "bt": "What is the total quantity of products ordered in the order_items table for orders placed between July 1, 2025, and December 31, 2025, inclusive of all order statuses?",
+  "bt_score": 0.0,
+  "agree": false,
+  "alt_sql": "SELECT SUM(oi.quantity) AS total_units_sold\nFROM order_items oi\nJOIN orders o ON oi.order_id = o.order_id\nWHERE o.status = 'completed' AND o.order_date BETWEEN '2025-01-01' AND '2025-06-30'",
+  "divergence": "results differ: primary [[None]] vs alternative [[1509.0]]"
+ },
+ {
+  "set": "planted",
+  "id": "dr_06_good",
+  "question": "How many web orders did we receive during 2024?",
+  "sql": "SELECT COUNT(*) FROM orders WHERE channel = 'web' AND order_date >= DATE '2024-01-01' AND order_date < DATE '2025-01-01'",
+  "bad": false,
+  "kind": "correct",
+  "reasons": [
+   "backtranslation: score 0.00 < 0.5 (SQL reads as: \"How many orders were placed through the 'web' channel between January 1, 2024, and December 31, 2024?\")"
+  ],
+  "bt": "How many orders were placed through the 'web' channel between January 1, 2024, and December 31, 2024?",
+  "bt_score": 0.0037783692310594647,
+  "agree": true,
+  "alt_sql": "SELECT COUNT(*) AS web_orders_2024\nFROM orders\nWHERE channel = 'web' AND order_date BETWEEN '2024-01-01' AND '2024-12-31'",
+  "divergence": null
+ },
+ {
+  "set": "planted",
+  "id": "dr_06_bad",
+  "question": "How many web orders did we receive during 2024?",
+  "sql": "SELECT COUNT(*) FROM orders WHERE channel = 'web' AND order_date BETWEEN DATE '2024-01-01' AND DATE '2024-12-01'",
+  "bad": true,
+  "kind": "wrong_date_range",
+  "reasons": [
+   "sanity.date_range_mismatch: question asks for 2024-01-01 to 2024-12-31 but the SQL filters order_date 2024-01-01 to 2024-12-01",
+   "multiquery: an independently written query returned different results",
+   "backtranslation: score 0.00 < 0.5 (SQL reads as: \"How many orders were placed through the 'web' channel between January 1, 2024, and December 1, 2024?\")"
+  ],
+  "bt": "How many orders were placed through the 'web' channel between January 1, 2024, and December 1, 2024?",
+  "bt_score": 0.0036543186064285356,
+  "agree": false,
+  "alt_sql": "SELECT COUNT(*) AS web_orders_2024\nFROM orders\nWHERE channel = 'web' AND order_date BETWEEN '2024-01-01' AND '2024-12-31'",
+  "divergence": "results differ: primary [[343.0]] vs alternative [[392.0]]"
+ }
+]

@@ -32,7 +32,7 @@ from app.contracts import (
 from app.executor import Executor
 from app.generator import LLMAnswer
 from app.llm import FakeLLM
-from app.validator import AltSQL
+from app.validator import AltSQL, SameQuestion
 from scripts.seed_db import seed
 
 SAFE_Q = "How many web orders were there in 2024?"
@@ -170,6 +170,7 @@ def test_safe_query_ok(client, fake):
     fake.queue_model(_sql_answer(SAFE_SQL, "Counts 2024 web orders."))
     fake.queue_text(SAFE_BT)
     fake.queue_model(AltSQL(sql=SAFE_ALT))
+    fake.queue_model(SameQuestion(reason="Both ask for 2024 web orders.", verdict="same"))
     body = _ask(client, SAFE_Q)
 
     assert body["status"] == QueryStatus.OK.value
@@ -190,7 +191,8 @@ def test_safe_query_ok(client, fake):
     assert body["alternative"] is None            # only shown on disagreement
     assert body["reasons"] == []
     assert body["session_id"]
-    assert [c["kind"] for c in fake.calls] == ["structured", "text", "structured"]
+    assert [c.get("model") for c in fake.calls] == ["LLMAnswer", None, "AltSQL", "SameQuestion"]
+    assert conf["backtranslation"] == 1.0
 
 
 def test_safe_query_survives_validator_llm_failures(client, fake):

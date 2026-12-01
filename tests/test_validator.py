@@ -13,8 +13,10 @@ from app.executor import Executor
 from app.llm import FakeLLM
 from app.schema import introspect
 from app.validator import (
+    JUDGE_RULES,
     AltSQL,
     DataProfile,
+    SameQuestion,
     Thresholds,
     Validator,
     aggregation_intents,
@@ -373,8 +375,32 @@ def test_compare_results_allows_extra_columns_in_one_side():
 def test_compare_results_reports_divergence():
     agree, detail = compare_results(_result(["n"], [[3]]), _result(["n"], [[4]]))
     assert not agree and "3" in detail and "4" in detail
-    agree, detail = compare_results(_result(["n"], [[3]]), _result(["n"], [[3], [4]]))
+    agree, detail = compare_results(_result(["n"], [[4]]), _result(["n"], [[3], [4]]))
     assert not agree and "row" in detail
+
+
+def test_compare_results_prefix_is_minor_agreement():
+    """A LIMIT 1 query whose row is the first row of the other result agrees."""
+    primary = _result(["customer_id", "name", "spent"],
+                      [[i, f"c{i}", 1000.0 - i] for i in range(10)])
+    alt = _result(["total", "id"], [[Decimal(1000), 0]])
+    for a, b in ((primary, alt), (alt, primary)):
+        agree, detail = compare_results(a, b)
+        assert agree and detail.startswith("minor:")
+
+
+def test_compare_results_prefix_needs_same_order_and_values():
+    long_ = _result(["id", "v"], [[1, 10], [2, 20], [3, 30]])
+    assert not compare_results(long_, _result(["id", "v"], [[2, 20]]))[0]     # not first
+    assert not compare_results(long_, _result(["id", "v"], [[2, 20], [1, 10]]))[0]
+    assert not compare_results(long_, _result(["id", "v"], [[1, 11]]))[0]     # value differs
+    assert not compare_results(long_, _result(["id"], []))[0]                  # empty side
+    assert compare_results(long_, _result(["v", "id"], [[10, 1], [20, 2]]))[0]
+
+
+def test_alt_rules_forbid_unrequested_limit():
+    from app.validator import ALT_RULES
+    assert "LIMIT" in ALT_RULES and "does not ask for" in ALT_RULES
 
 
 def test_multiquery_agreement(schema, ex, profile):
@@ -407,6 +433,123 @@ def test_alt_prompt_is_independent_of_primary_sql(schema, ex, profile):
     assert "How many web orders?" in alt_call["user"]
     assert primary not in alt_call["system"] + alt_call["user"]
     assert "CREATE TABLE orders" in alt_call["system"]
+
+
+# ---------- back-translation judge ----------
+_DATE_Q = "How many orders were placed in the second quarter of 2024?"
+_DATE_SQL = ("SELECT COUNT(*) FROM orders WHERE order_date >= DATE '2024-04-01' "
+             "AND order_date < DATE '2024-07-01'")
+_DATE_BT = "What is the count of rows in orders with order_date from 2024-04-01 to 2024-06-30?"
+
+
+def test_judge_same_scores_one_where_lexical_score_is_low(schema, ex, profile):
+    assert backtranslation_score(_DATE_Q, _DATE_BT) < 0.5     # the old lexical false alarm
+    fake = _llm(_DATE_BT, "SELECT COUNT(order_id) FROM orders WHERE year(order_date) = 2024 "
+                          "AND quarter(order_date) = 2")
+    fake.queue_model(SameQuestion(reason="Q2 2024 is April to June 2024.", verdict="same"))
+    out = Validator(fake, schema, ex, profile=profile).validate_detailed(_DATE_Q, _DATE_SQL)
+    assert out.report.backtranslation_score == 1.0
+    assert out.judge_reason == "Q2 2024 is April to June 2024."
+    assert suspicion_reasons(out.report) == []
+    judge_call = fake.calls[-1]
+    assert judge_call["model"] == "SameQuestion"
+    assert _DATE_Q in judge_call["user"] and _DATE_BT in judge_call["user"]
+    assert judge_call["system"].startswith(JUDGE_RULES)
+
+
+@pytest.mark.parametrize(("verdict", "score", "flagged"),
+                         [("different", 0.0, True), ("minor_difference", 0.75, False)])
+def test_judge_verdict_scores(schema, ex, profile, verdict, score, flagged):
+    fake = _llm("How many orders were placed in the first quarter of 2024?",
+                "SELECT COUNT(order_id) FROM orders WHERE year(order_date) = 2024 "
+                "AND quarter(order_date) = 2")
+    fake.queue_model(SameQuestion(reason="r", verdict=verdict))
+    report = Validator(fake, schema, ex, profile=profile).validate(_DATE_Q, _DATE_SQL)
+    assert report.backtranslation_score == score
+    assert any(r.startswith("backtranslation") for r in suspicion_reasons(report)) is flagged
+
+
+def test_judge_failure_falls_back_to_heuristic(schema, ex, profile):
+    bt = "How many orders were placed in the second quarter of 2024?"
+    v = _v(schema, ex, profile, bt=bt, alt="SELECT COUNT(*) FROM orders")  # no judge queued
+    out = v.validate_detailed(_DATE_Q, _DATE_SQL)
+    assert out.report.backtranslation_score == pytest.approx(backtranslation_score(_DATE_Q, bt))
+    assert out.judge_reason is None
+
+
+def test_multiquery_limit_prefix_agrees(schema, ex, profile):
+    q = "Who are our best customers by total spend?"
+    primary = ("SELECT c.customer_id, SUM(o.total_amount) AS spent FROM customers c "
+               "JOIN orders o ON o.customer_id = c.customer_id GROUP BY c.customer_id "
+               "ORDER BY spent DESC, c.customer_id LIMIT 10")
+    alt = ("SELECT customer_id, SUM(total_amount) AS s FROM orders GROUP BY customer_id "
+           "ORDER BY s DESC, customer_id LIMIT 1")
+    out = _v(schema, ex, profile, bt="x", alt=alt).validate_detailed(q, primary)
+    assert out.report.multiquery_agree is True
+    assert out.divergence.startswith("minor:")
+
+
+def test_multiquery_prefix_without_limit_is_coincidence(schema, ex, profile):
+    """A 1-row result that merely happens to equal the other's first row, with no LIMIT
+    cutting it off, is a real disagreement (seen with a real model: 'which puzzles')."""
+    primary = "SELECT product_id FROM products WHERE product_id = 1"
+    alt = "SELECT product_id FROM products WHERE product_id <= 5 ORDER BY product_id"
+    out = _v(schema, ex, profile, bt="x", alt=alt).validate_detailed("which items", primary)
+    assert out.report.multiquery_agree is False
+
+
+_BEST_Q = "Who are our best customers? (Highest revenue)"
+_BEST_PRIMARY = (
+    "SELECT c.customer_id, c.first_name, c.last_name, SUM(o.total_amount) AS revenue "
+    "FROM customers c JOIN orders o ON o.customer_id = c.customer_id "
+    "WHERE o.status = 'completed' GROUP BY c.customer_id, c.first_name, c.last_name "
+    "ORDER BY revenue DESC LIMIT 10")
+
+
+@pytest.mark.parametrize("alt", [
+    # the real-model case: the top customer picked with a MAX() subquery, no LIMIT
+    ("WITH cr AS (SELECT o.customer_id, SUM(o.total_amount) AS revenue FROM orders o "
+     "WHERE o.status = 'completed' GROUP BY o.customer_id) "
+     "SELECT c.first_name, c.last_name, cr.revenue FROM cr "
+     "JOIN customers c ON c.customer_id = cr.customer_id "
+     "WHERE cr.revenue = (SELECT MAX(revenue) FROM cr)"),
+    # ... or with ROW_NUMBER()
+    ("SELECT customer_id, revenue FROM (SELECT customer_id, SUM(total_amount) AS revenue, "
+     "ROW_NUMBER() OVER (ORDER BY SUM(total_amount) DESC) AS rn FROM orders "
+     "WHERE status = 'completed' GROUP BY customer_id) WHERE rn <= 3"),
+], ids=["max_subquery", "row_number"])
+def test_multiquery_top_rows_of_ordered_primary_agree(schema, ex, profile, alt):
+    out = _v(schema, ex, profile, bt="x", alt=alt).validate_detailed(_BEST_Q, _BEST_PRIMARY)
+    assert out.primary_result.row_count == 10
+    assert out.alt_result.row_count < 10
+    assert out.report.multiquery_agree is True
+    assert out.divergence.startswith("minor:")
+    assert not any(r.startswith("multiquery") for r in suspicion_reasons(out.report))
+
+
+def test_multiquery_unordered_primary_first_row_match_still_disagrees(schema, ex, profile):
+    """Same shape as above, but the primary has no ORDER BY: its first row means nothing,
+    so a second query returning just that row is not agreement."""
+    primary = "SELECT product_id FROM products WHERE product_id <= 5"
+    alt = "SELECT product_id FROM products WHERE product_id = (SELECT MIN(product_id) " \
+          "FROM products)"
+    out = _v(schema, ex, profile, bt="x", alt=alt).validate_detailed("which items", primary)
+    assert out.alt_result.rows[0][0] == out.primary_result.rows[0][0]   # first rows match
+    assert out.report.multiquery_agree is False
+    assert "row counts differ" in out.divergence
+
+
+def test_prefix_rule_needs_order_or_limit():
+    from app.validator import _prefix_is_meaningful
+    ten, one = _result(["v"], [[i] for i in range(10)]), _result(["v"], [[0]])
+    ordered, unordered = "SELECT v FROM t ORDER BY v", "SELECT v FROM t"
+    sub_max = "SELECT v FROM t WHERE v = (SELECT MIN(v) FROM t)"
+    assert _prefix_is_meaningful(ordered, ten, sub_max, one)            # ordered primary
+    assert not _prefix_is_meaningful(unordered, ten, sub_max, one)      # coincidence guard
+    assert _prefix_is_meaningful(unordered, ten, "SELECT v FROM t LIMIT 1", one)
+    # an ordered *alternative* does not license a short, unlimited primary
+    assert not _prefix_is_meaningful("SELECT v FROM t WHERE v = 0", one, ordered, ten)
+    assert _prefix_is_meaningful("SELECT v FROM t ORDER BY v LIMIT 1", one, ordered, ten)
 
 
 @pytest.mark.parametrize("alt", ["DELETE FROM orders", "SELEC nonsense", "SELECT nope FROM orders"])
