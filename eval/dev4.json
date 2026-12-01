@@ -1,0 +1,92 @@
+[
+  {
+    "id": "dev4_join_01",
+    "question": "which Books products cost more than 30",
+    "category": "join",
+    "difficulty": "medium",
+    "sql": "SELECT p.product_id, p.name FROM products p JOIN categories cat ON cat.category_id = p.category_id WHERE cat.name = 'Books' AND p.price > 30 ORDER BY p.product_id",
+    "expected_status": "ok",
+    "notes": "dev set 4 (M4b tuning: joins over tables sharing column names); not part of the golden eval"
+  },
+  {
+    "id": "dev4_join_02",
+    "question": "list the Sports products with their category group",
+    "category": "join",
+    "difficulty": "medium",
+    "sql": "SELECT p.product_id, p.name, cat.parent_name FROM products p JOIN categories cat ON cat.category_id = p.category_id WHERE cat.name = 'Sports' ORDER BY p.product_id",
+    "expected_status": "ok",
+    "notes": "dev set 4 (M4b tuning: joins over tables sharing column names); not part of the golden eval"
+  },
+  {
+    "id": "dev4_join_03",
+    "question": "which Clothing items have been discontinued",
+    "category": "join",
+    "difficulty": "medium",
+    "sql": "SELECT p.product_id, p.name FROM products p JOIN categories cat ON cat.category_id = p.category_id WHERE cat.name = 'Clothing' AND NOT p.is_active ORDER BY p.product_id",
+    "expected_status": "ok",
+    "notes": "dev set 4 (M4b tuning: joins over tables sharing column names); not part of the golden eval"
+  },
+  {
+    "id": "dev4_join_04",
+    "question": "how many products are in each category",
+    "category": "join",
+    "difficulty": "medium",
+    "sql": "SELECT cat.name, COUNT(*) AS products FROM products p JOIN categories cat ON cat.category_id = p.category_id GROUP BY cat.category_id, cat.name",
+    "expected_status": "ok",
+    "notes": "dev set 4 (M4b tuning: joins over tables sharing column names); not part of the golden eval"
+  },
+  {
+    "id": "dev4_join_05",
+    "question": "which customers in Chicago have placed orders",
+    "category": "join",
+    "difficulty": "medium",
+    "sql": "SELECT DISTINCT c.customer_id, c.first_name, c.last_name FROM customers c JOIN orders o ON o.customer_id = c.customer_id WHERE c.city = 'Chicago' ORDER BY c.customer_id",
+    "expected_status": "ok",
+    "notes": "dev set 4 (M4b tuning: joins over tables sharing column names); not part of the golden eval"
+  },
+  {
+    "id": "dev4_join_06",
+    "question": "what's the average order total for each customer segment",
+    "category": "join",
+    "difficulty": "medium",
+    "sql": "SELECT c.segment, AVG(o.total_amount) AS avg_total FROM orders o JOIN customers c ON c.customer_id = o.customer_id GROUP BY c.segment",
+    "expected_status": "ok",
+    "notes": "dev set 4 (M4b tuning: joins over tables sharing column names); not part of the golden eval"
+  },
+  {
+    "id": "dev4_join_07",
+    "question": "which product names appear in orders placed on 2025-06-30",
+    "category": "join",
+    "difficulty": "medium",
+    "sql": "SELECT DISTINCT p.name FROM orders o JOIN order_items oi ON oi.order_id = o.order_id JOIN products p ON p.product_id = oi.product_id WHERE o.order_date = DATE '2025-06-30' ORDER BY p.name",
+    "expected_status": "ok",
+    "notes": "dev set 4 (M4b tuning: joins over tables sharing column names); not part of the golden eval"
+  },
+  {
+    "id": "dev4_join_08",
+    "question": "which categories had products ordered through the mobile app in june 2025",
+    "category": "join",
+    "difficulty": "hard",
+    "sql": "SELECT DISTINCT cat.category_id, cat.name FROM orders o JOIN order_items oi ON oi.order_id = o.order_id JOIN products p ON p.product_id = oi.product_id JOIN categories cat ON cat.category_id = p.category_id WHERE o.channel = 'mobile' AND o.order_date >= DATE '2025-06-01' AND o.order_date < DATE '2025-07-01' ORDER BY cat.category_id",
+    "expected_status": "ok",
+    "notes": "dev set 4 (M4b tuning: joins over tables sharing column names); not part of the golden eval"
+  },
+  {
+    "id": "dev4_join_09",
+    "question": "total units sold for each Toys product",
+    "category": "join",
+    "difficulty": "hard",
+    "sql": "SELECT p.product_id, p.name, SUM(oi.quantity) AS units FROM order_items oi JOIN orders o ON o.order_id = oi.order_id JOIN products p ON p.product_id = oi.product_id JOIN categories cat ON cat.category_id = p.category_id WHERE cat.name = 'Toys' AND o.status = 'completed' GROUP BY p.product_id, p.name",
+    "expected_status": "ok",
+    "notes": "dev set 4 (M4b tuning: joins over tables sharing column names); not part of the golden eval"
+  },
+  {
+    "id": "dev4_join_10",
+    "question": "which UK customers purchased Electronics",
+    "category": "join",
+    "difficulty": "medium",
+    "sql": "SELECT DISTINCT c.customer_id, c.first_name, c.last_name FROM customers c JOIN orders o ON o.customer_id = c.customer_id JOIN order_items oi ON oi.order_id = o.order_id JOIN products p ON p.product_id = oi.product_id JOIN categories cat ON cat.category_id = p.category_id WHERE c.country = 'UK' AND cat.name = 'Electronics' AND o.status = 'completed' ORDER BY c.customer_id",
+    "expected_status": "ok",
+    "notes": "dev set 4 (M4b tuning: joins over tables sharing column names); not part of the golden eval"
+  }
+]

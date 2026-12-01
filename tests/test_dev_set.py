@@ -1,4 +1,4 @@
-"""The M4b development sets (eval/dev.json, dev2.json, dev3.json): used for tuning the generator, so it must
+"""The M4b development sets (eval/dev.json, dev2.json, dev3.json, dev4.json): used for tuning the generator, so it must
 stay disjoint from the golden eval set, and its SQL must run."""
 from __future__ import annotations
 
@@ -17,7 +17,8 @@ ROOT = Path(__file__).resolve().parents[1]
 DEV1 = json.loads((ROOT / "eval" / "dev.json").read_text())
 DEV2 = json.loads((ROOT / "eval" / "dev2.json").read_text())
 DEV3 = json.loads((ROOT / "eval" / "dev3.json").read_text())
-DEV = DEV1 + DEV2 + DEV3
+DEV4 = json.loads((ROOT / "eval" / "dev4.json").read_text())
+DEV = DEV1 + DEV2 + DEV3 + DEV4
 GOLDEN = json.loads((ROOT / "eval" / "golden.json").read_text())
 
 
@@ -33,10 +34,11 @@ def con(tmp_path_factory):
     c.close()
 
 
-@pytest.mark.parametrize("dev", [DEV1, DEV2, DEV3], ids=["dev", "dev2", "dev3"])
-def test_twenty_valid_cases_each(dev):
+@pytest.mark.parametrize(("dev", "size"), [(DEV1, 20), (DEV2, 20), (DEV3, 20), (DEV4, 10)],
+                         ids=["dev", "dev2", "dev3", "dev4"])
+def test_valid_cases_each(dev, size):
     cases = [GoldenCase(**c) for c in dev]
-    assert len(cases) == 20
+    assert len(cases) == size
 
 
 def test_ids_and_questions_unique_across_dev_sets():
