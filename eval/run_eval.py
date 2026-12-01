@@ -273,6 +273,16 @@ def real_answer_validation(records: list[dict]) -> dict[str, Any]:
                              "signals": _signals(r.get("reasons", []))} for r in wrong]}
 
 
+def _feedback_few_shots() -> int | None:
+    """Thumbs-up examples the generator adds to its few-shot pool (M8). Recorded so a run
+    whose prompts included user feedback (possibly golden questions) is visible."""
+    try:
+        from app.feedback import load_feedback_few_shots
+    except ImportError:
+        return None
+    return len(load_feedback_few_shots())
+
+
 def _git(*args: str) -> str | None:
     try:
         out = subprocess.run(["git", *args], cwd=ROOT, capture_output=True, text=True,
@@ -391,6 +401,12 @@ def render_report(run: dict[str, Any]) -> str:
           "No prompt was tuned from this report."), ""]
 
     prov = meta.get("provenance") or {}
+    fb = meta.get("feedback_few_shots")
+    if fb is not None:
+        L += [(f"**Feedback few-shots in the generator's pool:** {fb}"
+               + (" (prompts match the pre-M8 generator)." if fb == 0 else
+                  ". **Warning:** user feedback was in the prompts; check it for golden "
+                  "questions before trusting held-out numbers.")), ""]
     if prov:
         L += ["**Code evaluated.** Validator: `" + str(prov.get("validator_commit")) + "`. "
               "Generator: `" + str(prov.get("generator_commit")) + "`."]
@@ -819,6 +835,7 @@ def main(argv: list[str] | None = None) -> int:
             "finished_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
             "duration_s": round(time.perf_counter() - t0, 1),
             "commit": _git_commit(), "provenance": provenance(_git_commit()),
+            "feedback_few_shots": _feedback_few_shots(),
             "provider": env.provider, "model": env.model,
             "temperature": TEMPERATURE, "seed": env.seed, "cases": len(records),
             "dev_categories": list(DEV_CATEGORIES),
