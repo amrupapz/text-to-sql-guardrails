@@ -498,6 +498,60 @@ def test_multiquery_prefix_without_limit_is_coincidence(schema, ex, profile):
     assert out.report.multiquery_agree is False
 
 
+_BEST_Q = "Who are our best customers? (Highest revenue)"
+_BEST_PRIMARY = (
+    "SELECT c.customer_id, c.first_name, c.last_name, SUM(o.total_amount) AS revenue "
+    "FROM customers c JOIN orders o ON o.customer_id = c.customer_id "
+    "WHERE o.status = 'completed' GROUP BY c.customer_id, c.first_name, c.last_name "
+    "ORDER BY revenue DESC LIMIT 10")
+
+
+@pytest.mark.parametrize("alt", [
+    # the real-model case: the top customer picked with a MAX() subquery, no LIMIT
+    ("WITH cr AS (SELECT o.customer_id, SUM(o.total_amount) AS revenue FROM orders o "
+     "WHERE o.status = 'completed' GROUP BY o.customer_id) "
+     "SELECT c.first_name, c.last_name, cr.revenue FROM cr "
+     "JOIN customers c ON c.customer_id = cr.customer_id "
+     "WHERE cr.revenue = (SELECT MAX(revenue) FROM cr)"),
+    # ... or with ROW_NUMBER()
+    ("SELECT customer_id, revenue FROM (SELECT customer_id, SUM(total_amount) AS revenue, "
+     "ROW_NUMBER() OVER (ORDER BY SUM(total_amount) DESC) AS rn FROM orders "
+     "WHERE status = 'completed' GROUP BY customer_id) WHERE rn <= 3"),
+], ids=["max_subquery", "row_number"])
+def test_multiquery_top_rows_of_ordered_primary_agree(schema, ex, profile, alt):
+    out = _v(schema, ex, profile, bt="x", alt=alt).validate_detailed(_BEST_Q, _BEST_PRIMARY)
+    assert out.primary_result.row_count == 10
+    assert out.alt_result.row_count < 10
+    assert out.report.multiquery_agree is True
+    assert out.divergence.startswith("minor:")
+    assert not any(r.startswith("multiquery") for r in suspicion_reasons(out.report))
+
+
+def test_multiquery_unordered_primary_first_row_match_still_disagrees(schema, ex, profile):
+    """Same shape as above, but the primary has no ORDER BY: its first row means nothing,
+    so a second query returning just that row is not agreement."""
+    primary = "SELECT product_id FROM products WHERE product_id <= 5"
+    alt = "SELECT product_id FROM products WHERE product_id = (SELECT MIN(product_id) " \
+          "FROM products)"
+    out = _v(schema, ex, profile, bt="x", alt=alt).validate_detailed("which items", primary)
+    assert out.alt_result.rows[0][0] == out.primary_result.rows[0][0]   # first rows match
+    assert out.report.multiquery_agree is False
+    assert "row counts differ" in out.divergence
+
+
+def test_prefix_rule_needs_order_or_limit():
+    from app.validator import _prefix_is_meaningful
+    ten, one = _result(["v"], [[i] for i in range(10)]), _result(["v"], [[0]])
+    ordered, unordered = "SELECT v FROM t ORDER BY v", "SELECT v FROM t"
+    sub_max = "SELECT v FROM t WHERE v = (SELECT MIN(v) FROM t)"
+    assert _prefix_is_meaningful(ordered, ten, sub_max, one)            # ordered primary
+    assert not _prefix_is_meaningful(unordered, ten, sub_max, one)      # coincidence guard
+    assert _prefix_is_meaningful(unordered, ten, "SELECT v FROM t LIMIT 1", one)
+    # an ordered *alternative* does not license a short, unlimited primary
+    assert not _prefix_is_meaningful("SELECT v FROM t WHERE v = 0", one, ordered, ten)
+    assert _prefix_is_meaningful("SELECT v FROM t ORDER BY v LIMIT 1", one, ordered, ten)
+
+
 @pytest.mark.parametrize("alt", ["DELETE FROM orders", "SELEC nonsense", "SELECT nope FROM orders"])
 def test_unusable_alt_gives_unknown_agreement(schema, ex, profile, alt):
     report = _v(schema, ex, profile, bt="x", alt=alt).validate(

@@ -41,8 +41,11 @@ Four independent signals, all reported in the contract's ``ValidationReport``:
 3. **Multi-query validation** (``multiquery_agree``, ``alt_sql``). A second LLM call writes
    its own SQL for the question without seeing the first SQL. Both run; results are
    compared ignoring column order/names and numeric type; when one result is the first
-   rows of the other, in the same order (one query added a LIMIT), they agree and the
-   divergence note records the minor difference. ``None`` means no independent
+   rows of the other, in the same order, they agree and the divergence note records the
+   minor difference. That needs the shorter side to have been cut off by its own LIMIT,
+   or the primary to be ordered (ORDER BY) with the alternative the shorter one, however
+   it picked its rows (LIMIT, a MAX() subquery, ROW_NUMBER()). Otherwise a matching first
+   row is a coincidence and counts as disagreement. ``None`` means no independent
    evidence (no executor, the alternative failed, or it is the same SQL).
    ``validate_detailed`` also returns both result sets and a divergence note, so a caller
    can show both.
@@ -807,8 +810,8 @@ def compare_results(a: ExecutionResult, b: ExecutionResult, *,
 
     When one result is a prefix of the other (same values, same order: typically one query
     added a LIMIT the other did not) they agree, and the detail notes the minor difference.
-    Pass ``prefix_ok=False`` when the shorter result was not cut off by a LIMIT, so a
-    match is a coincidence.
+    Pass ``prefix_ok=False`` when the order of the longer result means nothing (it is
+    unordered and the shorter one was not cut off by a LIMIT), so a match is a coincidence.
     """
     if a.row_count != b.row_count:
         if prefix_ok and _is_prefix(a, b):
@@ -926,6 +929,26 @@ def _limit_of(sql: str) -> int | None:
     if limit is None:
         return None
     return _literal_int(limit.expression if limit.expression is not None else limit.this)
+
+
+def _has_order_by(sql: str) -> bool:
+    """Does the outermost query have an ORDER BY (so its first rows are a ranking)?"""
+    tree = _parse(sql)
+    return tree is not None and tree.args.get("order") is not None
+
+
+def _prefix_is_meaningful(sql: str, result: ExecutionResult, alt: str,
+                          alt_result: ExecutionResult) -> bool:
+    """May a shorter result that equals the other's first rows count as agreement?
+
+    Yes when the shorter query's own LIMIT cut it off at exactly that many rows, or when
+    the alternative is the shorter one and the primary is ordered: the primary's first
+    rows are then its top-ranked rows, however the alternative picked them (LIMIT, a
+    MAX() subquery, ROW_NUMBER()). Without either, a matching first row is a coincidence.
+    """
+    if alt_result.row_count < result.row_count:
+        return _limit_of(alt) == alt_result.row_count or _has_order_by(sql)
+    return _limit_of(sql) == result.row_count
 
 
 def _norm_sql(sql: str) -> str:
@@ -1261,10 +1284,9 @@ class Validator:
         if outcome.result is None:
             return None, alt, None, f"alternative query failed: {_run_error(outcome)}"
         alt_result = outcome.result
-        short_sql, short = (alt, alt_result) if alt_result.row_count < result.row_count \
-            else (sql, result)
         agree, detail = compare_results(result, alt_result,
-                                        prefix_ok=_limit_of(short_sql) == short.row_count)
+                                        prefix_ok=_prefix_is_meaningful(sql, result, alt,
+                                                                        alt_result))
         return agree, alt, alt_result, detail
 
     # ---------------- 4. schema coverage ----------------
