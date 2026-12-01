@@ -1,6 +1,6 @@
 # Validator notes from the M9 run
 
-Diagnosis of the validator's false alarms in `eval/results/report.md`. It was run offline from `eval/results/results.json`, with no LLM calls. `app/` was not changed. The run used the validator at `63d7992` (M6). It does **not** include `7b1a377` (M6b) or `b1a0ec4` (M6c), which are on `main`.
+Diagnosis of the validator's false alarms in `eval/results/report_m6_validator.md`. It was run offline from `eval/results/results_m6_validator.json`, with no LLM calls. `app/` was not changed. The run used the validator at `63d7992` (M6). It does **not** include `7b1a377` (M6b) or `b1a0ec4` (M6c), which are on `main`.
 
 ## Date-range parsing bug
 
