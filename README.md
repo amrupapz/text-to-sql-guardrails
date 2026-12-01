@@ -10,6 +10,22 @@ cp .env.example .env
 pytest
 ```
 
+## Run with Docker
+
+Needs Docker (Desktop or Engine) with Compose v2. Works on Apple Silicon and Intel; the image builds natively for the host.
+
+```bash
+cp .env.example .env    # then set OPENAI_API_KEY, LLM_PROVIDER=openai, LLM_MODEL=gpt-4o
+docker compose up --build
+```
+
+- UI: http://localhost:8501 · API docs: http://localhost:8000/docs
+- On first start the API seeds the DuckDB database (`python -m scripts.seed_db`) into the `t2s-data` volume. Later starts reuse it. To reseed, run `docker compose down -v`.
+- `OPENAI_API_KEY`, `LLM_PROVIDER` and `LLM_MODEL` come from your shell or `.env` and are passed in at run time. The key is never in the image, and `.env` is in `.dockerignore`. For `LLM_PROVIDER=anthropic`, set `ANTHROPIC_API_KEY` instead.
+- If 8000 or 8501 is already in use: `API_PORT=18000 UI_PORT=18501 docker compose up --build`.
+- The API's healthcheck polls `GET /v1/schema`, which makes no LLM call. The UI starts once the API is healthy.
+- Dependency versions are pinned in `docker/constraints.txt`, the environment the eval was run in.
+
 <!-- eval:start -->
 ## Evaluation (M9)
 

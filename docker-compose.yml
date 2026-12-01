@@ -1,0 +1,46 @@
+# docker compose up --build    ->  UI http://localhost:8501, API http://localhost:8000/docs
+# Ports busy? API_PORT=18000 UI_PORT=18501 docker compose up --build
+#
+# Settings come from the shell environment or from .env next to this file (Compose reads
+# it for ${...} substitution). They are passed to the containers at run time only; the
+# image never contains a key.
+
+services:
+  api:
+    build: .
+    image: text2sql:latest
+    command: ["api"]
+    environment:
+      LLM_PROVIDER: ${LLM_PROVIDER:-openai}
+      LLM_MODEL: ${LLM_MODEL:-}
+      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+    ports:
+      - "${API_PORT:-8000}:8000"
+    volumes:
+      # Database (seeded on first start), audit log and UI feedback live here.
+      - t2s-data:/app/data
+    healthcheck:
+      # /v1/schema needs the database and the loaded pipeline but makes no LLM call.
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/v1/schema', timeout=5)"]
+      interval: 10s
+      timeout: 6s
+      retries: 3
+      start_period: 60s
+      start_interval: 2s
+    restart: unless-stopped
+
+  ui:
+    image: text2sql:latest
+    command: ["ui"]
+    environment:
+      T2S_API_URL: http://api:8000
+    ports:
+      - "${UI_PORT:-8501}:8501"
+    depends_on:
+      api:
+        condition: service_healthy
+    restart: unless-stopped
+
+volumes:
+  t2s-data:

@@ -1,0 +1,22 @@
+# Secrets: never send these to the build context.
+.env
+.env.*
+!.env.example
+
+# Local state and build junk
+.git
+.venv
+**/__pycache__
+**/*.pyc
+.pytest_cache
+.ruff_cache
+*.egg-info
+.vscode
+data/*.duckdb
+data/*.duckdb.wal
+data/*.jsonl
+
+# Not needed at runtime
+tests
+eval/results
+eval/runs
