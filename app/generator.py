@@ -22,8 +22,9 @@ Pipeline:
 5. One structured LLM call (``LLMAnswer``, via instructor in the real client).
 6. ``clean_sql`` on every SQL string: strip code fences, comments and trailing
    semicolons, then check it with sqlparse (one statement, SELECT type) and
-   sqlglot (DuckDB parse). Fixable problems are sent back to the model
-   (``max_retries`` times). Writes are never returned as SQL. They become a
+   sqlglot (DuckDB parse); then ``check_ambiguous_columns`` against the schema
+   (an unqualified column that more than one joined table has). Fixable
+   problems are sent back to the model (``max_retries`` times). Writes are never returned as SQL. They become a
    refusal.
 
 Refusals: the contracts have no "refused" type, so a refusal is an
@@ -47,6 +48,7 @@ import sqlparse
 from pydantic import BaseModel, Field
 from sqlglot import exp
 from sqlglot.errors import SqlglotError
+from sqlglot.optimizer.scope import Scope, traverse_scope
 
 from app.contracts import Clarification, GeneratedSQL, Interpretation, Unanswerable
 from app.llm import LLMClient
@@ -615,6 +617,67 @@ def clean_sql(sql: str) -> str:
     return "\n".join(line.rstrip() for line in out.splitlines())
 
 
+def _source_columns(source: object, schema_cols: dict[str, set[str]]) -> set[str]:
+    """Column names a FROM/JOIN source exposes: a schema table's columns, or a
+    derived table's / CTE's named outputs. Unknown tables expose nothing."""
+    if isinstance(source, exp.Table):
+        return schema_cols.get(source.name, set())
+    if isinstance(source, Scope) and isinstance(source.expression, exp.Query):
+        return {n for n in source.expression.named_selects if n}
+    return set()
+
+
+def check_ambiguous_columns(sql: str, schema: Schema) -> None:
+    """Raise ``SQLCheckError`` if an unqualified column is ambiguous.
+
+    In every SELECT scope, an unqualified column is ambiguous when two or more of
+    that scope's own FROM/JOIN sources have a column of that name. Not flagged:
+    references to the scope's output aliases (ORDER BY total), ``USING (col)``
+    join columns, and columns of outer queries (correlated subqueries resolve to
+    the inner scope first). DuckDB would reject the flagged queries at bind time.
+    """
+    try:
+        scopes = traverse_scope(sqlglot.parse_one(sql, dialect=DIALECT))
+    except (SqlglotError, ValueError):
+        return  # clean_sql already accepted the syntax; don't block on scope analysis
+    schema_cols = {t.name: {c.name for c in t.columns} for t in schema.tables}
+    problems: list[str] = []
+    for scope in scopes:
+        select = scope.expression
+        if not isinstance(select, exp.Select):
+            continue
+        aliases = {a for a in select.named_selects if a}
+        using = {i.name for j in select.args.get("joins") or []
+                 for i in (j.args.get("using") or [])}
+        owners_by_name: dict[str, list[str]] = {}
+        for col in scope.columns:
+            name = col.name
+            if col.table or not name or name in using or name in owners_by_name:
+                continue
+            owners = [_describe_source(alias, src) for alias, src in scope.sources.items()
+                      if name in _source_columns(src, schema_cols)]
+            # an output alias wins over table columns only outside WHERE/JOIN; if
+            # no source has it, or exactly one does, it is not ambiguous either way
+            if len(owners) > 1 and not (name in aliases and _in_order_or_group(col)):
+                owners_by_name[name] = owners
+        for name, owners in owners_by_name.items():
+            problems.append(f"column '{name}' is ambiguous: it exists in "
+                            + " and ".join(sorted(owners)))
+    if problems:
+        raise SQLCheckError("; ".join(problems)
+                            + ". Qualify every column with its table alias (e.g. p.name)")
+
+
+def _describe_source(alias: str, source: object) -> str:
+    if isinstance(source, exp.Table) and source.name != alias:
+        return f"{source.name} (alias {alias})"
+    return alias
+
+
+def _in_order_or_group(col: exp.Column) -> bool:
+    return col.find_ancestor(exp.Order, exp.Group) is not None
+
+
 def _accessed(sql: str, schema: Schema) -> tuple[list[str], list[str]]:
     """(tables, table.column) read by the query, with aliases resolved.
 
@@ -714,6 +777,7 @@ class Generator:
             interps = []
             for i in a.interpretations:
                 sql = clean_sql(i.example_sql)
+                check_ambiguous_columns(sql, self.schema)
                 if sql not in seen:
                     seen.add(sql)
                     interps.append(Interpretation(label=i.label, example_sql=sql))
@@ -722,6 +786,7 @@ class Generator:
             return Clarification(reason=a.reason.strip() or "The question is ambiguous.",
                                  interpretations=interps)
         sql = clean_sql(a.sql)
+        check_ambiguous_columns(sql, self.schema)
         tables, columns = _accessed(sql, self.schema)
         return GeneratedSQL(sql=sql, explanation=a.explanation, confidence=a.confidence,
                             tables=tables or a.tables, columns=columns or a.columns)
