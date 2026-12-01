@@ -394,6 +394,9 @@ def create_app(pipeline: Pipeline | None = None, *,
         return HistoryResponse(session_id=session_id,
                                entries=[HistoryEntry(**e) for e in entries])
 
+    from app.feedback import feedback_router  # M8: /v1/feedback, /v1/run
+    app.include_router(feedback_router())
+
     return app
 
 
