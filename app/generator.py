@@ -488,6 +488,16 @@ Rules:
   amounts or other detail (e-mail, city, price) only when the question asks for them.
   A ranked list ("rank", "top N", "by <measure>") also returns the measure it is
   ranked by.
+- Plain lists with no ordering in the question: always end with ORDER BY the id column
+  you return (e.g. customer_id, order_id), or, when there is no id, the name or the
+  single listed column (city, country). Do not sort plain lists by a date, amount or
+  any other column unless the question asks for that order.
+- Yes/no questions ("did any", "do we have", "is there", "are there", "has ... ever"):
+  return one row with one boolean column, SELECT EXISTS (SELECT 1 FROM ... WHERE ...)
+  AS answer. Not a list of the matching rows, not a count. A value that is not in the
+  data (for example a country missing from the listed values) makes the answer false;
+  it is not "unanswerable". If the question also asks "how many" or "which", answer
+  that part instead.
 - Rankings, "top N", "most/least", "highest/lowest": ORDER BY the measure (DESC for
   most/top), LIMIT N when a number is given, and add a second ORDER BY key (name or id)
   so ties come out in a fixed order.

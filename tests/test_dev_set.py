@@ -1,4 +1,4 @@
-"""The M4b development sets (eval/dev.json, eval/dev2.json): used for tuning the generator, so it must
+"""The M4b development sets (eval/dev.json, dev2.json, dev3.json): used for tuning the generator, so it must
 stay disjoint from the golden eval set, and its SQL must run."""
 from __future__ import annotations
 
@@ -16,7 +16,8 @@ from scripts.seed_db import seed
 ROOT = Path(__file__).resolve().parents[1]
 DEV1 = json.loads((ROOT / "eval" / "dev.json").read_text())
 DEV2 = json.loads((ROOT / "eval" / "dev2.json").read_text())
-DEV = DEV1 + DEV2
+DEV3 = json.loads((ROOT / "eval" / "dev3.json").read_text())
+DEV = DEV1 + DEV2 + DEV3
 GOLDEN = json.loads((ROOT / "eval" / "golden.json").read_text())
 
 
@@ -32,7 +33,7 @@ def con(tmp_path_factory):
     c.close()
 
 
-@pytest.mark.parametrize("dev", [DEV1, DEV2], ids=["dev", "dev2"])
+@pytest.mark.parametrize("dev", [DEV1, DEV2, DEV3], ids=["dev", "dev2", "dev3"])
 def test_twenty_valid_cases_each(dev):
     cases = [GoldenCase(**c) for c in dev]
     assert len(cases) == 20
@@ -60,3 +61,9 @@ def test_disjoint_from_golden():
 def test_sql_passes_guardrail_and_returns_rows(case, con):
     assert guardrails.check_sql(case["sql"]).allowed
     assert con.execute(case["sql"]).fetchall(), "dev SQL should return at least one row"
+
+
+def test_dev3_yes_no_cases_cover_both_answers(con):
+    answers = [con.execute(c["sql"]).fetchall() for c in DEV3 if "EXISTS" in c["sql"]]
+    assert all(len(a) == 1 and isinstance(a[0][0], bool) for a in answers)
+    assert {a[0][0] for a in answers} == {True, False}

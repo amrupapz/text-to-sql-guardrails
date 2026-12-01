@@ -116,5 +116,15 @@ def test_rules_cover_dates_columns_ordering_and_clarification():
     assert "return exactly those attributes" in r
     assert "return the id first" in r and "never group or de-duplicate" in r
     assert '"ordered/placed" add no status filter' in r
+
+
+def test_rules_cover_plain_list_ordering_and_yes_no():
+    r = SYSTEM_RULES
+    assert "Plain lists with no ordering in the question" in r
+    assert "ORDER BY the id column" in r
+    assert "SELECT EXISTS (SELECT 1 FROM ... WHERE ...)" in r
+    for phrase in ('"did any"', '"do we have"', '"is there"'):
+        assert phrase in r
+    assert 'it is not "unanswerable"' in r
     assert "ORDER BY the measure" in r and "LIMIT N" in r
     assert "does not settle it" in r and "not a reason to ask" in r
